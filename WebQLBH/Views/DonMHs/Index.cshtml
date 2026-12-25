@@ -1,0 +1,294 @@
+@using WebQLBH.Controllers
+@using WebQLBH.Models
+@model IEnumerable<WebQLBH.Models.DonMH>
+
+@{
+    ViewData["Title"] = "Đơn mua hàng";
+    bool canCreateEdit = ViewBag.CanCreateEdit ?? false;
+    bool isAdmin = ViewBag.IsAdmin ?? false;
+    bool canViewDeleted = PermissionHelper.CanViewDeletedOrders(Context.Session);
+    var tongTienMap = ViewBag.TongTienMap as Dictionary<string, decimal> ?? new Dictionary<string, decimal>();
+    var pendingMap = ViewBag.PendingMap as Dictionary<string, DonMHDeleteRequest> ?? new Dictionary<string, DonMHDeleteRequest>();
+    var deletedLogs = ViewBag.DeletedLogs as List<DeletedDonMHLog> ?? new List<DeletedDonMHLog>();
+}
+
+<h1>Index</h1>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show rounded-3 small fw-semibold shadow-sm" role="alert">
+        @TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show rounded-3 small fw-semibold shadow-sm" role="alert">
+        ⚠️ @TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (canCreateEdit)
+{
+    <p>
+        <a asp-action="Create">Create New</a>
+    </p>
+}
+
+<div class="table-responsive border rounded-4 overflow-hidden mb-4">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Mã ĐMH</th>
+                <th>Ngày đặt</th>
+                <th>Ngày giao</th>
+                <th>Nhà cung cấp</th>
+                <th>Nhân viên lập</th>
+                <th class="text-end">Tổng tiền</th>
+                <th>Trạng thái duyệt</th>
+                <th class="text-end">Thao tác</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model)
+            {
+                var cleanId = (item.MaDMH ?? "").Trim();
+                tongTienMap.TryGetValue(cleanId, out var tongTien);
+                pendingMap.TryGetValue(cleanId, out var pendingReq);
+
+                <tr class="@(pendingReq != null ? "table-warning" : "")">
+                    <td class="fw-bold text-primary">@cleanId</td>
+                    <td>@item.NgayDat.ToString("dd/MM/yyyy")</td>
+                    <td>@(item.NgayGiao.HasValue ? item.NgayGiao.Value.ToString("dd/MM/yyyy") : "Chưa giao")</td>
+                    <td>@(item.NhaCC?.TenNCC ?? item.MaNCC.ToString())</td>
+                    <td>@(item.NhanVien != null ? $"{item.NhanVien.HoNV} {item.NhanVien.TenNV}" : item.MaNV.ToString())</td>
+                    <td class="text-end fw-semibold text-danger">@tongTien.ToString("N0")đ</td>
+                    <td>
+                        @if (pendingReq != null)
+                        {
+                            <div class="badge bg-warning text-dark fw-semibold px-2 py-1 rounded-pill mb-1">
+                                ⏳ Đang chờ admin duyệt xóa
+                            </div>
+                            <div class="small text-dark">
+                                <strong>Lý do:</strong> @pendingReq.LyDo
+                            </div>
+                            <div class="text-muted" style="font-size: 0.75rem;">
+                                Bởi: @pendingReq.NguoiYeuCau (@pendingReq.ThoiGianYeuCau.ToString("dd/MM HH:mm"))
+                            </div>
+                        }
+                        else
+                        {
+                            <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1 rounded-pill">
+                                ✔ Đang hoạt động
+                            </span>
+                        }
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a asp-action="Details" asp-route-id="@cleanId" class="btn btn-outline-info btn-sm rounded-3 me-1">
+                            Chi tiết
+                        </a>
+
+                        @if (canCreateEdit && pendingReq == null)
+                        {
+                            <a asp-action="Edit" asp-route-id="@cleanId" class="btn btn-outline-warning btn-sm rounded-3 me-1">
+                                Sửa
+                            </a>
+                        }
+
+                        @if (isAdmin)
+                        {
+                            if (pendingReq != null)
+                            {
+                                <form asp-action="ApproveDelete" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="maDMH" value="@cleanId" />
+                                    <button type="submit" class="btn btn-success btn-sm rounded-3 fw-semibold me-1"
+                                            onclick="return confirm('Xác nhận DUYỆT XÓA đơn mua hàng @cleanId?');">
+                                        ✅ Duyệt xóa
+                                    </button>
+                                </form>
+                                <form asp-action="RejectDelete" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="maDMH" value="@cleanId" />
+                                    <button type="submit" class="btn btn-outline-secondary btn-sm rounded-3 fw-semibold">
+                                        ❌ Từ chối
+                                    </button>
+                                </form>
+                            }
+                            else
+                            {
+                                <button type="button"
+                                        class="btn btn-outline-danger btn-sm rounded-3 js-admin-delete-dmh"
+                                        data-madmh="@cleanId">
+                                    Xóa
+                                </button>
+                            }
+                        }
+                        else if (canCreateEdit)
+                        {
+                            if (pendingReq != null)
+                            {
+                                <button type="button" disabled class="btn btn-warning btn-sm rounded-3 fw-semibold opacity-75">
+                                    ⏳ Chờ duyệt xóa
+                                </button>
+                            }
+                            else
+                            {
+                                <button type="button"
+                                        class="btn btn-outline-danger btn-sm rounded-3 fw-semibold js-request-delete-dmh"
+                                        data-madmh="@cleanId">
+                                    Yêu cầu xóa
+                                </button>
+                            }
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@if (canViewDeleted)
+{
+    <!-- BẢNG KIỂM TOÁN ĐƠN MUA HÀNG ĐÃ XÓA (Chỉ hiện cho Kế toán & Admin) -->
+    <div class="mt-4 pt-3 border-top">
+        <h5 class="fw-bold text-dark mb-3 d-flex align-items-center gap-2">
+            <span>🧾 Lịch sử Đơn mua hàng đã xóa (Kiểm toán Kế toán &amp; Admin)</span>
+            <span class="badge bg-secondary rounded-pill">@deletedLogs.Count</span>
+        </h5>
+
+        @if (!deletedLogs.Any())
+        {
+            <div class="text-muted small fst-italic bg-light rounded-3 p-3 border">
+                Chưa có đơn mua hàng nào bị xóa khỏi hệ thống.
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive border rounded-4 overflow-hidden">
+                <table class="table table-sm table-bordered align-middle mb-0">
+                    <thead class="table-danger text-dark small">
+                        <tr>
+                            <th>Mã ĐMH</th>
+                            <th>Ngày đặt</th>
+                            <th>Nhà cung cấp</th>
+                            <th>Nhân viên lập</th>
+                            <th class="text-end">Tổng tiền</th>
+                            <th>Lý do xóa</th>
+                            <th>Người yêu cầu / Duyệt xóa</th>
+                            <th>Thời gian xóa</th>
+                        </tr>
+                    </thead>
+                    <tbody class="small">
+                        @foreach (var log in deletedLogs)
+                        {
+                            <tr>
+                                <td class="fw-bold text-danger">@log.MaDMH</td>
+                                <td>@(log.NgayDat.HasValue ? log.NgayDat.Value.ToString("dd/MM/yyyy") : "-")</td>
+                                <td>@log.TenNCC</td>
+                                <td>@log.TenNV</td>
+                                <td class="text-end fw-semibold">@log.TongTien.ToString("N0")đ</td>
+                                <td class="text-dark fw-semibold">@log.LyDoXoa</td>
+                                <td>
+                                    <div><strong>YC:</strong> @log.NguoiYeuCau</div>
+                                    <div class="text-muted"><strong>Duyệt:</strong> @log.NguoiDuyet</div>
+                                </td>
+                                <td>@log.ThoiGianXoa.ToString("dd/MM/yyyy HH:mm")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+}
+
+<!-- Modal Kho vận gửi yêu cầu xóa kèm lý do -->
+<div class="modal fade" id="requestDeleteDmhModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow overflow-hidden">
+            <form asp-action="RequestDelete" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="maDMH" id="reqDeleteMaDMH" />
+                <div class="modal-header bg-warning bg-opacity-25 border-0 px-4 py-3">
+                    <h5 class="modal-title fw-bold text-dark">Gửi yêu cầu xóa đơn mua hàng</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <p class="small text-dark mb-2">
+                        Bạn đang gửi yêu cầu xóa đơn mua hàng <strong id="reqDeleteLabel" class="text-danger"></strong> lên <strong>Phòng Kỹ thuật (Admin)</strong> phê duyệt.
+                    </p>
+                    <label class="form-label small fw-bold text-dark">Lý do yêu cầu xóa <span class="text-danger">*</span></label>
+                    <textarea name="lyDo" class="form-control rounded-3" rows="3" required
+                              placeholder="Ví dụ: Nhà cung cấp báo hết hàng, lập nhầm đơn nhập kho..."></textarea>
+                </div>
+                <div class="modal-footer border-0 bg-light px-4 py-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-danger btn-sm rounded-pill px-4 fw-bold">Gửi Admin duyệt</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Admin xóa trực tiếp kèm lý do -->
+<div class="modal fade" id="adminDeleteDmhModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow overflow-hidden">
+            <form asp-action="Delete" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" id="adminDeleteMaDMH" />
+                <div class="modal-header bg-danger bg-opacity-10 border-0 px-4 py-3">
+                    <h5 class="modal-title fw-bold text-danger">Xóa đơn mua hàng (Admin)</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <p class="small text-dark mb-2">
+                        Xác nhận xóa đơn mua hàng <strong id="adminDeleteLabel" class="text-danger"></strong>? Hệ thống sẽ lưu lại lý do để Phòng Kế toán đối soát.
+                    </p>
+                    <label class="form-label small fw-bold text-dark">Lý do xóa đơn <span class="text-danger">*</span></label>
+                    <textarea name="lyDoXoa" class="form-control rounded-3" rows="3" required
+                              placeholder="Nhập lý do xóa đơn mua hàng..."></textarea>
+                </div>
+                <div class="modal-footer border-0 bg-light px-4 py-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-danger btn-sm rounded-pill px-4 fw-bold">Xác nhận xóa</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('.js-request-delete-dmh').forEach(btn => {
+            btn.addEventListener('click', function () {
+                const ma = btn.getAttribute('data-madmh') || '';
+                const input = document.getElementById('reqDeleteMaDMH');
+                const lbl = document.getElementById('reqDeleteLabel');
+                if (input instanceof HTMLInputElement) input.value = ma;
+                if (lbl) lbl.textContent = ma;
+
+                const modalEl = document.getElementById('requestDeleteDmhModal');
+                const bs = Reflect.get(window, 'bootstrap');
+                if (modalEl && bs) bs.Modal.getOrCreateInstance(modalEl).show();
+            });
+        });
+
+        document.querySelectorAll('.js-admin-delete-dmh').forEach(btn => {
+            btn.addEventListener('click', function () {
+                const ma = btn.getAttribute('data-madmh') || '';
+                const input = document.getElementById('adminDeleteMaDMH');
+                const lbl = document.getElementById('adminDeleteLabel');
+                if (input instanceof HTMLInputElement) input.value = ma;
+                if (lbl) lbl.textContent = ma;
+
+                const modalEl = document.getElementById('adminDeleteDmhModal');
+                const bs = Reflect.get(window, 'bootstrap');
+                if (modalEl && bs) bs.Modal.getOrCreateInstance(modalEl).show();
+            });
+        });
+    </script>
+}

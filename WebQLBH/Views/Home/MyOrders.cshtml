@@ -1,0 +1,581 @@
+﻿@using WebQLBH.Models
+@model List<WebQLBH.Models.DonBH>
+
+@{
+    ViewData["Title"] = "Đơn hàng đã mua";
+    var tatCaChiTiet = ViewBag.ChiTietTheoDon as List<WebQLBH.Models.CTBH> ?? new List<WebQLBH.Models.CTBH>();
+    string tenKhach = (ViewBag.TenKhachHang as string) ?? (Context.Session.GetString("HoTen") ?? "Khách hàng");
+    string chuCaiDau = !string.IsNullOrWhiteSpace(tenKhach) ? tenKhach.Trim().Split(' ').Last().Substring(0, 1).ToUpper() : "K";
+    var maKHStr = Context.Session.GetString("MaKH") ?? "";
+
+    string customerAvatarUrl = "";
+    if (!string.IsNullOrEmpty(maKHStr))
+    {
+        var avatarPath = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "wwwroot", "images", "avatars", $"kh_{maKHStr}.jpg");
+        if (System.IO.File.Exists(avatarPath))
+        {
+            customerAvatarUrl = $"/images/avatars/kh_{maKHStr}.jpg?v={System.IO.File.GetLastWriteTimeUtc(avatarPath).Ticks}";
+        }
+    }
+
+    int tongTatCa = Model.Count;
+    int soDangXuLy = Model.Count(d => OrderMetaHelper.GetDonBH(d.MaDBH, d.NgayGiao).TrangThai == "Đang xử lý");
+    int soDangVanChuyen = Model.Count(d => OrderMetaHelper.GetDonBH(d.MaDBH, d.NgayGiao).TrangThai == "Đang vận chuyển");
+    int soDaGiao = Model.Count(d => OrderMetaHelper.GetDonBH(d.MaDBH, d.NgayGiao).TrangThai == "Đã giao");
+    int soDaHuy = Model.Count(d => OrderMetaHelper.GetDonBH(d.MaDBH, d.NgayGiao).TrangThai == "Đã hủy");
+}
+
+<style>
+    .account-side-link {
+        display: block;
+        padding: 10px 16px;
+        border-radius: 12px;
+        color: #334155;
+        font-weight: 600;
+        text-decoration: none;
+        transition: all 0.18s ease;
+    }
+
+        .account-side-link:hover {
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+
+        .account-side-link.active {
+            background-color: #B8C0FF;
+            color: #111827;
+            font-weight: 700;
+        }
+
+    .status-filter-card {
+        background-color: #E8ECFF;
+        border: 2px solid transparent;
+        border-radius: 16px;
+        padding: 14px 8px;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+
+        .status-filter-card:hover {
+            transform: translateY(-2px);
+            background-color: #D7C5FF;
+        }
+
+        .status-filter-card.active {
+            background-color: #B8C0FF;
+            border-color: #7c8ce8;
+            box-shadow: 0 6px 16px rgba(17, 24, 39, 0.1);
+        }
+
+    .btn-order-detail {
+        background-color: #D0F4E0 !important;
+        color: #111827 !important;
+        border: 1px solid #96ddb7 !important;
+        transition: all 0.18s ease;
+    }
+
+        .btn-order-detail:hover {
+            background-color: #b7ebd0 !important;
+            transform: translateY(-1px);
+        }
+</style>
+
+<div class="row g-4">
+    <!-- CỘT TRÁI: SIDEBAR TÀI KHOẢN KHÁCH HÀNG -->
+    <div class="col-lg-3">
+        <div class="bg-white rounded-4 p-4 shadow-sm border">
+            <div class="text-center pb-3 mb-3 border-bottom">
+                @if (!string.IsNullOrEmpty(customerAvatarUrl))
+                {
+                    <img src="@customerAvatarUrl" alt="@tenKhach"
+                         class="rounded-circle object-fit-cover shadow-sm mb-2 border"
+                         style="width: 78px; height: 78px;" />
+                }
+                else
+                {
+                    <div class="rounded-circle d-inline-flex align-items-center justify-content-center fw-bolder fs-3 text-dark shadow-sm mb-2"
+                         style="width: 78px; height: 78px; background-color: #B8C0FF;">
+                        @chuCaiDau
+                    </div>
+                }
+                <h6 class="fw-bold text-dark mb-1">@tenKhach</h6>
+                <span class="badge rounded-pill px-3 py-1 text-dark fw-semibold" style="background-color: #BDCFFF; font-size: 0.75rem;">
+                    Khách hàng
+                </span>
+            </div>
+
+            <div class="d-flex flex-column gap-1">
+                <a asp-controller="Account" asp-action="CustomerProfile" class="account-side-link">
+                    Hồ sơ của tôi
+                </a>
+                <a asp-controller="Account" asp-action="CustomerProfile" asp-route-tab="password" class="account-side-link">
+                    Đổi mật khẩu
+                </a>
+                <a asp-controller="Home" asp-action="MyOrders" class="account-side-link active">
+                    Đơn mua
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- CỘT PHẢI: DANH SÁCH ĐƠN HÀNG ĐÃ MUA -->
+    <div class="col-lg-9">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <h3 class="fw-bold text-dark mb-0 d-flex align-items-center gap-2">
+                <svg width="30" height="30" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M4 11H12L19 39H51L56 21H48" stroke="#111827" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M16 25H26M18 32H49M25 26V39M35 31V39M45 26V39" stroke="#111827" stroke-width="3" stroke-linecap="round" />
+                    <circle cx="38" cy="18" r="12" fill="#FFFFFF" stroke="#E9356C" stroke-width="4.5" />
+                    <path d="M32.5 18L36.5 22L44 14.5" stroke="#E9356C" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+                    <circle cx="22" cy="50" r="5" fill="#E9356C" stroke="#111827" stroke-width="3.5" />
+                    <circle cx="47" cy="50" r="5" fill="#E9356C" stroke="#111827" stroke-width="3.5" />
+                </svg>
+                <span>Đơn Hàng Đã Mua</span>
+            </h3>
+
+            <div class="d-flex gap-2">
+                <a asp-controller="Home" asp-action="Cart" class="btn btn-sm rounded-pill px-3 py-2 fw-semibold text-dark border border-dark shadow-sm" style="background-color: #FED5FF;">
+                    🛒 Giỏ hàng của tôi
+                </a>
+                <a asp-controller="Home" asp-action="Index" class="btn bg-white text-dark border border-dark btn-sm rounded-pill px-3 py-2 fw-semibold shadow-sm btn-continue-shopping">
+                    ← Tiếp tục mua sắm
+                </a>
+            </div>
+        </div>
+
+        @if (TempData["OrderMsg"] != null)
+        {
+            <div class="alert alert-success rounded-3 small fw-semibold shadow-sm">✅ @TempData["OrderMsg"]</div>
+        }
+        @if (TempData["OrderErr"] != null)
+        {
+            <div class="alert alert-danger rounded-3 small fw-semibold shadow-sm">⚠️ @TempData["OrderErr"]</div>
+        }
+
+        <!-- 5 ô lọc trạng thái đơn mua -->
+        <div class="row row-cols-2 row-cols-md-5 g-2 mb-4">
+            <div class="col">
+                <div class="status-filter-card active js-order-tab" data-filter="all">
+                    <div class="d-flex justify-content-center align-items-center gap-2 mb-1">
+                        <span class="fs-5">📋</span>
+                        <span class="badge rounded-pill bg-dark text-white">@tongTatCa</span>
+                    </div>
+                    <div class="fw-bold text-dark small">Tất cả</div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="status-filter-card js-order-tab" data-filter="processing">
+                    <div class="d-flex justify-content-center align-items-center gap-2 mb-1">
+                        <span class="fs-5">📦</span>
+                        <span class="badge rounded-pill bg-dark text-white">@soDangXuLy</span>
+                    </div>
+                    <div class="fw-bold text-dark small">Đang xử lý</div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="status-filter-card js-order-tab" data-filter="shipping">
+                    <div class="d-flex justify-content-center align-items-center gap-2 mb-1">
+                        <span class="fs-5">🚚</span>
+                        <span class="badge rounded-pill bg-dark text-white">@soDangVanChuyen</span>
+                    </div>
+                    <div class="fw-bold text-dark small">Đang vận chuyển</div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="status-filter-card js-order-tab" data-filter="delivered">
+                    <div class="d-flex justify-content-center align-items-center gap-2 mb-1">
+                        <span class="fs-5">✅</span>
+                        <span class="badge rounded-pill bg-dark text-white">@soDaGiao</span>
+                    </div>
+                    <div class="fw-bold text-dark small">Đã giao</div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="status-filter-card js-order-tab" data-filter="cancelled">
+                    <div class="d-flex justify-content-center align-items-center gap-2 mb-1">
+                        <span class="fs-5">🚫</span>
+                        <span class="badge rounded-pill bg-dark text-white">@soDaHuy</span>
+                    </div>
+                    <div class="fw-bold text-dark small">Đã hủy</div>
+                </div>
+            </div>
+        </div>
+
+        @if (!Model.Any())
+        {
+            <div class="bg-white rounded-4 p-5 text-center shadow-sm">
+                <div class="fs-1 mb-2">📭</div>
+                <h5 class="fw-bold text-dark">Bạn chưa có đơn hàng nào</h5>
+                <p class="text-muted mb-4">Các đơn hàng sau khi bạn đặt mua thành công sẽ hiển thị chi tiết tại đây.</p>
+                <a asp-controller="Home" asp-action="Index" class="btn btn-lg fw-bold text-dark px-5 rounded-pill shadow-sm border" style="background-color: #D7C5FF;">
+                    Mua sắm ngay
+                </a>
+            </div>
+        }
+        else
+        {
+            <div class="d-flex flex-column gap-3" id="ordersContainer">
+                @foreach (var don in Model)
+                {
+                    var maDon = don.MaDBH.Trim();
+                    var items = tatCaChiTiet.Where(c => c.MaDBH.Trim() == maDon).ToList();
+                    decimal tongTienDon = items.Sum(i => i.SLB * i.DGB);
+
+                    var meta = OrderMetaHelper.GetDonBH(maDon, don.NgayGiao);
+                    string rawStatus = meta.TrangThai;
+                    string? lyDoHuy = meta.LyDoHuy;
+
+                    string statusKey = "processing";
+                    string statusBg = "#FCF5BF";
+                    string statusNote = "Đơn hàng đang chờ nhân viên xác nhận và nhập ngày giao";
+
+                    if (rawStatus == "Đã hủy")
+                    {
+                        statusKey = "cancelled";
+                        statusBg = "#FFD6D6";
+                        statusNote = !string.IsNullOrWhiteSpace(lyDoHuy)
+                            ? $"Lý do hủy: {lyDoHuy}"
+                            : "Đơn hàng đã bị hủy";
+                    }
+                    else if (rawStatus == "Đã giao")
+                    {
+                        statusKey = "delivered";
+                        statusBg = "#D0F4E0";
+                        statusNote = don.NgayGiao.HasValue
+                            ? $"Đã giao thành công ngày {don.NgayGiao.Value:dd/MM/yyyy}"
+                            : "Đơn hàng đã được giao thành công";
+                    }
+                    else if (rawStatus == "Đang vận chuyển")
+                    {
+                        statusKey = "shipping";
+                        statusBg = "#BDCFFF";
+                        statusNote = don.NgayGiao.HasValue
+                            ? $"Đang vận chuyển • Dự kiến giao ngày {don.NgayGiao.Value:dd/MM/yyyy}"
+                            : "Đơn hàng đang được vận chuyển đến bạn";
+                    }
+                    else
+                    {
+                        rawStatus = "Đang xử lý";
+                        if (don.NgayGiao.HasValue)
+                        {
+                            statusNote = $"Nhân viên đã lên lịch giao dự kiến: {don.NgayGiao.Value:dd/MM/yyyy} (Chờ xuất kho)";
+                        }
+                    }
+
+                    bool coTheHuy = rawStatus != "Đang vận chuyển" && rawStatus != "Đã giao" && rawStatus != "Đã hủy";
+
+                    var spDauTien = items.FirstOrDefault();
+                    string tenHienThi = spDauTien?.SanPham?.TenSP ?? $"Đơn hàng {maDon}";
+                    if (items.Count > 1)
+                    {
+                        tenHienThi += $" (và {items.Count - 1} sản phẩm khác)";
+                    }
+
+                    <div class="card border-0 shadow-sm rounded-4 bg-white p-3 px-4 order-card-item" data-status="@statusKey">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                            <!-- Cột thông tin bên trái -->
+                            <div>
+                                <div class="mb-1">
+                                    <span class="fw-bolder text-dark">Đơn @maDon</span>
+                                    <span class="text-muted small"> • đặt lúc @don.NgayDat.ToString("HH:mm dd/MM/yyyy")</span>
+                                </div>
+
+                                <div class="text-dark fw-medium small mb-2">@tenHienThi</div>
+
+                                <!-- Thanh tiến trình trạng thái -->
+                                @if (rawStatus == "Đã hủy")
+                                {
+                                    <div class="d-flex align-items-center gap-2 small mb-1">
+                                        <span class="text-danger fw-semibold">● Đơn hàng đã hủy</span>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="d-flex align-items-center gap-2 small mb-1">
+                                        <span class="text-primary fw-semibold">● Đã đặt</span>
+                                        <span class="text-muted">——</span>
+                                        <span class="@(statusKey != "processing" ? "text-primary fw-semibold" : "text-muted")">● Đang vận chuyển</span>
+                                        <span class="text-muted">——</span>
+                                        <span class="@(statusKey == "delivered" ? "text-success fw-semibold" : "text-muted")">● Đã giao</span>
+                                    </div>
+                                }
+
+                                <div class="@(rawStatus == "Đã hủy" ? "text-danger fw-semibold" : "text-muted")" style="font-size: 0.78rem;">@statusNote</div>
+                            </div>
+
+                            <!-- Cột trạng thái, tổng tiền & nút thao tác bên phải -->
+                            <div class="text-md-end ms-auto">
+                                <span class="badge rounded-pill px-3 py-1 text-dark fw-semibold mb-1 border" style="background-color: @statusBg;">
+                                    @rawStatus
+                                </span>
+                                <div class="fs-5 fw-bolder text-danger mb-2">@tongTienDon.ToString("N0") đ</div>
+
+                                <div class="d-flex flex-wrap justify-content-md-end gap-2">
+                                    @if (coTheHuy)
+                                    {
+                                        <button type="button"
+                                                class="btn btn-outline-danger btn-sm fw-bold rounded-pill px-3 py-1 shadow-sm js-open-cancel-modal"
+                                                data-madon="@maDon"
+                                                data-tendon="@tenHienThi">
+                                            Hủy đơn
+                                        </button>
+                                    }
+
+                                    <button type="button"
+                                            class="btn btn-sm fw-bold rounded-pill px-3 py-1 shadow-sm btn-order-detail"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#orderDetailModal_@maDon">
+                                        Xem chi tiết
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- MODAL XEM CHI TIẾT ĐƠN HÀNG ĐÃ MUA -->
+                    <div class="modal fade" id="orderDetailModal_@maDon" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog modal-lg modal-dialog-centered">
+                            <div class="modal-content border-0 rounded-4 overflow-hidden shadow">
+                                <div class="modal-header border-0 px-4 py-3" style="background-color: #C8B6FE;">
+                                    <h5 class="modal-title fw-bolder text-dark">
+                                        Chi tiết đơn hàng #@maDon
+                                    </h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+
+                                <div class="modal-body p-4">
+                                    <div class="alert @(rawStatus == "Đã hủy" ? "alert-danger" : "alert-info") rounded-4 small mb-3">
+                                        <div><strong>Trạng thái đơn hàng:</strong> @rawStatus</div>
+                                        <div>
+                                            <strong>Ngày giao:</strong>
+                                            @(don.NgayGiao.HasValue ? don.NgayGiao.Value.ToString("dd/MM/yyyy") : "Chưa có (Nhân viên đang xử lý)")
+                                        </div>
+                                        @if (rawStatus == "Đã hủy" && !string.IsNullOrWhiteSpace(lyDoHuy))
+                                        {
+                                            <div class="mt-1 fw-bold text-danger">Lý do hủy đơn hàng: @lyDoHuy</div>
+                                        }
+                                    </div>
+
+                                    <div class="row g-3 bg-light rounded-4 p-3 mb-3 small">
+                                        <div class="col-md-6">
+                                            <div class="text-muted">Ngày đặt hàng:</div>
+                                            <div class="fw-bold text-dark">@don.NgayDat.ToString("dd/MM/yyyy HH:mm")</div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="text-muted">Ngày giao dự kiến:</div>
+                                            <div class="fw-bold text-dark">@(don.NgayGiao?.ToString("dd/MM/yyyy") ?? "Đang cập nhật")</div>
+                                        </div>
+                                        <div class="col-12">
+                                            <div class="text-muted">Địa chỉ giao hàng:</div>
+                                            <div class="fw-bold text-dark">📍 @don.DCGH</div>
+                                        </div>
+                                    </div>
+
+                                    <h6 class="fw-bold text-dark mb-2">Danh sách sản phẩm đã mua</h6>
+                                    <div class="list-group rounded-4 overflow-hidden border mb-3">
+                                        @foreach (var ct in items)
+                                        {
+                                            var tenSP = ct.SanPham?.TenSP ?? $"Sản phẩm {ct.MaSP.Trim()}";
+                                            var anhSP = ct.SanPham?.AnhSP ?? "";
+                                            decimal thanhTien = ct.SLB * ct.DGB;
+
+                                            <div class="list-group-item px-3 py-2">
+                                                <div class="row align-items-center g-2">
+                                                    <div class="col-8 d-flex align-items-center gap-3">
+                                                        <img src="~/images/@anhSP"
+                                                             onerror="if (event?.target instanceof HTMLImageElement) { event.target.onerror = null; event.target.src = 'https://placehold.co/64x64/f8f9fa/495057?text=SP'; }"
+                                                             alt="@tenSP"
+                                                             class="border rounded-3 p-1 bg-light flex-shrink-0"
+                                                             style="width: 56px; height: 56px; object-fit: contain;" />
+                                                        <div>
+                                                            <a asp-controller="SanPhams" asp-action="Details" asp-route-id="@ct.MaSP.Trim()"
+                                                               class="text-decoration-none text-dark fw-semibold d-block small">
+                                                                @tenSP
+                                                            </a>
+                                                            <span class="text-muted" style="font-size: 0.78rem;">
+                                                                Số lượng: <strong>x@(ct.SLB)</strong> • Đơn giá: @ct.DGB.ToString("N0")₫
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                    <div class="col-4 text-end">
+                                                        <span class="fw-bold text-danger small">@thanhTien.ToString("N0")₫</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        }
+                                    </div>
+
+                                    <div class="d-flex justify-content-between align-items-center px-2">
+                                        <span class="fw-semibold text-secondary">Tổng thanh toán đơn hàng:</span>
+                                        <span class="fs-4 fw-bolder text-danger">@tongTienDon.ToString("N0")₫</span>
+                                    </div>
+                                </div>
+
+                                <div class="modal-footer border-0 bg-light px-4 py-2 d-flex justify-content-between">
+                                    @if (coTheHuy)
+                                    {
+                                        <button type="button"
+                                                class="btn btn-outline-danger rounded-pill px-4 fw-bold js-open-cancel-modal"
+                                                data-madon="@maDon"
+                                                data-tendon="@tenHienThi">
+                                            Hủy đơn hàng
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <span></span>
+                                    }
+
+                                    <button type="button" class="btn btn-dark rounded-pill px-4 fw-semibold" data-bs-dismiss="modal">
+                                        Đóng
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+<!-- HỘP THOẠI XÁC NHẬN HỦY ĐƠN HÀNG -->
+<div class="modal fade" id="confirmCancelOrderModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 460px;">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <form asp-controller="Home" asp-action="CancelOrderByCustomer" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="maDBH" id="cancelOrderMaDBH" />
+
+                <div class="modal-body p-4">
+                    <div class="text-center">
+                        <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-2"
+                             style="width: 58px; height: 58px; background-color: #FFE4E6;">
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#E11D48" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <line x1="15" y1="9" x2="9" y2="15"></line>
+                                <line x1="9" y1="9" x2="15" y2="15"></line>
+                            </svg>
+                        </div>
+
+                        <h5 class="fw-bolder text-dark mb-1">Xác nhận hủy đơn hàng?</h5>
+                        <p class="text-muted small mb-2">
+                            Bạn đang yêu cầu hủy đơn hàng
+                            <span id="cancelOrderCodeLabel" class="fw-bolder text-danger"></span>
+                        </p>
+                    </div>
+
+                    <div id="cancelOrderNameLabel" class="small fw-semibold text-dark bg-light rounded-3 px-3 py-2 mb-3 border text-center"></div>
+
+                    <!-- Gợi ý chọn nhanh lý do -->
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold text-dark mb-1">
+                            Lý do hủy đơn <span class="text-danger">*</span>
+                        </label>
+                        <div class="d-flex flex-wrap gap-1 mb-2">
+                            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2 py-1 js-quick-reason" style="font-size: 0.74rem;">
+                                Đổi ý, không muốn mua nữa
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2 py-1 js-quick-reason" style="font-size: 0.74rem;">
+                                Muốn đổi địa chỉ / SĐT nhận hàng
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2 py-1 js-quick-reason" style="font-size: 0.74rem;">
+                                Thay đổi sản phẩm / số lượng
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2 py-1 js-quick-reason" style="font-size: 0.74rem;">
+                                Đặt nhầm đơn hàng
+                            </button>
+                        </div>
+
+                        <textarea name="lyDoHuy"
+                                  id="cancelOrderReasonInput"
+                                  class="form-control rounded-3 small"
+                                  rows="3"
+                                  required
+                                  placeholder="Nhập lý do hủy đơn hàng của bạn (hoặc bấm chọn gợi ý phía trên)..."></textarea>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 mt-3 pt-2 border-top">
+                        <button type="button" class="btn btn-light border rounded-pill px-4 py-2 fw-semibold text-dark" data-bs-dismiss="modal">
+                            Giữ lại đơn
+                        </button>
+                        <button type="submit" class="btn btn-danger rounded-pill px-4 py-2 fw-bold shadow-sm">
+                            Xác nhận hủy
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('.js-order-tab').forEach(tab => {
+            tab.addEventListener('click', function () {
+                document.querySelectorAll('.js-order-tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+
+                const filter = tab.getAttribute('data-filter') || 'all';
+                document.querySelectorAll('.order-card-item').forEach(card => {
+                    if (!(card instanceof HTMLElement)) return;
+                    const status = card.getAttribute('data-status') || '';
+                    if (filter === 'all' || status === filter) {
+                        card.classList.remove('d-none');
+                    } else {
+                        card.classList.add('d-none');
+                    }
+                });
+            });
+        });
+
+        // Bấm chọn nhanh lý do -> tự điền vào ô textarea (vẫn sửa thêm thoải mái)
+        document.querySelectorAll('.js-quick-reason').forEach(chip => {
+            chip.addEventListener('click', function () {
+                document.querySelectorAll('.js-quick-reason').forEach(c => c.classList.remove('active'));
+                chip.classList.add('active');
+
+                const reasonInput = document.getElementById('cancelOrderReasonInput');
+                if (reasonInput instanceof HTMLTextAreaElement) {
+                    reasonInput.value = (chip.textContent || '').trim();
+                    reasonInput.focus();
+                }
+            });
+        });
+
+        document.querySelectorAll('.js-open-cancel-modal').forEach(btn => {
+            btn.addEventListener('click', function () {
+                const maDon = btn.getAttribute('data-madon') || '';
+                const tenDon = btn.getAttribute('data-tendon') || '';
+
+                const input = document.getElementById('cancelOrderMaDBH');
+                const codeLabel = document.getElementById('cancelOrderCodeLabel');
+                const nameLabel = document.getElementById('cancelOrderNameLabel');
+                const reasonInput = document.getElementById('cancelOrderReasonInput');
+
+                if (input instanceof HTMLInputElement) input.value = maDon;
+                if (codeLabel) codeLabel.textContent = '#' + maDon;
+                if (nameLabel) nameLabel.textContent = tenDon;
+                if (reasonInput instanceof HTMLTextAreaElement) reasonInput.value = '';
+                document.querySelectorAll('.js-quick-reason').forEach(c => c.classList.remove('active'));
+
+                const bs = Reflect.get(window, 'bootstrap');
+                const confirmEl = document.getElementById('confirmCancelOrderModal');
+                if (!confirmEl || !bs) return;
+
+                const openModalEl = document.querySelector('.modal.show');
+                if (openModalEl && openModalEl !== confirmEl) {
+                    const openInstance = bs.Modal.getInstance(openModalEl);
+                    openModalEl.addEventListener('hidden.bs.modal', function handler() {
+                        openModalEl.removeEventListener('hidden.bs.modal', handler);
+                        bs.Modal.getOrCreateInstance(confirmEl).show();
+                    });
+                    if (openInstance) openInstance.hide();
+                } else {
+                    bs.Modal.getOrCreateInstance(confirmEl).show();
+                }
+            });
+        });
+    </script>
+}

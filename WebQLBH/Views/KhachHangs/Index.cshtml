@@ -1,0 +1,108 @@
+@using WebQLBH.Models
+@model IEnumerable<WebQLBH.Models.KhachHang>
+
+@{
+    ViewData["Title"] = "Quản lý Khách hàng";
+    bool canCreateEdit = PermissionHelper.CanCreateOrEdit(Context.Session, "KhachHang");
+    bool canDelete = PermissionHelper.CanDeleteDirect(Context.Session, "KhachHang");
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h2 class="fs-3 fw-bold text-dark mb-1">Quản lý Khách hàng</h2>
+        <div class="text-muted small">Tổng cộng <strong>@Model.Count()</strong> khách hàng trong hệ thống</div>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <input type="text" id="searchKhachHang" class="form-control form-control-sm rounded-pill px-3"
+               style="width: 240px;" placeholder="🔍 Tìm tên, SĐT, tài khoản..." />
+        @if (canCreateEdit)
+        {
+            <a asp-action="Create" class="btn btn-primary btn-sm fw-semibold px-3 py-2 rounded-3 shadow-sm">
+                + Thêm khách hàng
+            </a>
+        }
+    </div>
+</div>
+
+<div class="table-responsive border rounded-4 overflow-hidden">
+    <table class="table table-hover align-middle mb-0" id="tableKhachHang">
+        <thead class="table-light text-secondary small text-uppercase">
+            <tr>
+                <th style="width: 60px;">Ảnh</th>
+                <th>Họ và tên</th>
+                <th>Liên hệ</th>
+                <th>Địa chỉ / Khu vực</th>
+                <th>Tài khoản</th>
+                <th class="text-end">Thao tác</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model)
+            {
+                var ho = (item.HoKH ?? "").Trim();
+                var ten = (item.TenKH ?? "").Trim();
+                var initials = $"{(ho.Length > 0 ? ho[0].ToString() : "")}{(ten.Length > 0 ? ten[0].ToString() : "")}".ToUpper();
+                if (string.IsNullOrEmpty(initials)) initials = "KH";
+
+                <tr>
+                    <td>
+                        <div class="rounded-circle d-inline-flex align-items-center justify-content-center fw-bold text-white shadow-sm"
+                             style="width: 40px; height: 40px; background-color: #0b2239; font-size: 0.85rem;">
+                            @initials
+                        </div>
+                    </td>
+                    <td>
+                        <div class="fw-bold text-dark">@ho @ten</div>
+                        <span class="badge bg-light text-secondary border" style="font-size: 0.72rem;">Mã KH: @item.MaKH</span>
+                    </td>
+                    <td class="small">
+                        <div class="text-dark">📞 @(string.IsNullOrWhiteSpace(item.DienThoai) ? "Chưa có" : item.DienThoai)</div>
+                        <div class="text-muted">✉️ @(string.IsNullOrWhiteSpace(item.Email) ? "Chưa có" : item.Email)</div>
+                    </td>
+                    <td class="small">
+                        <span class="badge rounded-pill px-3 py-1 fw-semibold mb-1"
+                              style="background-color: #e0f2fe; color: #0369a1;">
+                            @(item.XaPhuong?.TenXP ?? $"Mã XP: {item.MaXP}")
+                        </span>
+                        <div class="text-muted">@item.DiaChi</div>
+                    </td>
+                    <td>
+                        @if (!string.IsNullOrWhiteSpace(item.TenDN))
+                        {
+                            <span class="badge bg-dark text-white px-2 py-1 rounded-2">@item.TenDN</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted small fst-italic">Chưa cấp</span>
+                        }
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a asp-action="Details" asp-route-id="@item.MaKH" class="btn btn-outline-info btn-sm rounded-pill px-3 me-1">Chi tiết</a>
+                        @if (canCreateEdit)
+                        {
+                            <a asp-action="Edit" asp-route-id="@item.MaKH" class="btn btn-outline-warning btn-sm rounded-pill px-3 me-1">Sửa</a>
+                        }
+                        @if (canDelete)
+                        {
+                            <a asp-action="Delete" asp-route-id="@item.MaKH" class="btn btn-outline-danger btn-sm rounded-pill px-3">Xóa</a>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById('searchKhachHang')?.addEventListener('input', function (e) {
+            const kw = (e.target instanceof HTMLInputElement ? e.target.value : '').toLowerCase().trim();
+            document.querySelectorAll('#tableKhachHang tbody tr').forEach(tr => {
+                if (tr instanceof HTMLElement) {
+                    tr.style.display = (tr.textContent || '').toLowerCase().includes(kw) ? '' : 'none';
+                }
+            });
+        });
+    </script>
+}

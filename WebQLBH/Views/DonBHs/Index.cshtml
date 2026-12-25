@@ -1,0 +1,460 @@
+@using WebQLBH.Models
+@model IEnumerable<WebQLBH.Models.DonBH>
+
+@{
+    ViewData["Title"] = "Quản lý Đơn bán hàng";
+    var session = Context.Session;
+    bool canCreateOrEdit = PermissionHelper.CanCreateOrEdit(session, "DonBH");
+    bool canRequestDelete = PermissionHelper.CanRequestDeleteOrder(session);
+    bool canApproveDelete = PermissionHelper.CanApproveDeleteOrder(session);
+    bool isKeToan = PermissionHelper.IsKeToan(session);
+    bool canSeeDeleted = PermissionHelper.CanViewDeletedOrders(session);
+
+    var tongTienTheoDon = ViewBag.TongTienTheoDon as Dictionary<string, decimal> ?? new Dictionary<string, decimal>();
+    var ordersList = Model.ToList();
+    int soChoDuyetXoa = ordersList.Count(d => OrderMetaHelper.GetDonBH(d.MaDBH, d.NgayGiao).ChoDuyetXoa);
+    int soDaXoa = ordersList.Count(d => OrderMetaHelper.GetDonBH(d.MaDBH, d.NgayGiao).DaXoaMem);
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+        <h3 class="fw-bold text-dark mb-0">Quản lý Đơn bán hàng</h3>
+        <div class="text-muted small">
+            Tổng cộng <strong>@ordersList.Count</strong> đơn hàng
+            @if (isKeToan)
+            {
+                <span class="badge bg-secondary ms-2">Chế độ Kế toán: Chỉ đọc &amp; Đối soát đơn đã xóa</span>
+            }
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        @if (soChoDuyetXoa > 0)
+        {
+            <span class="badge rounded-pill text-dark px-3 py-2 border border-warning" style="background-color: #FCF5BF;">
+                ⏳ Có @soChoDuyetXoa đơn đang chờ Admin duyệt xóa
+            </span>
+        }
+        @if (canSeeDeleted && soDaXoa > 0)
+        {
+            <span class="badge rounded-pill bg-danger text-white px-3 py-2">
+                🗑️ @soDaXoa đơn đã bị xóa
+            </span>
+        }
+        @if (canCreateOrEdit)
+        {
+            <a asp-action="Create" class="btn btn-primary rounded-pill px-4 fw-semibold shadow-sm">
+                + Tạo đơn bán hàng
+            </a>
+        }
+    </div>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success rounded-3 small fw-semibold shadow-sm">✅ @TempData["Success"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger rounded-3 small fw-semibold shadow-sm">⚠️ @TempData["Error"]</div>
+}
+
+<!-- Thanh lọc nhanh -->
+<div class="card border-0 shadow-sm rounded-4 mb-3">
+    <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-2">
+        <span class="small fw-semibold text-muted me-1">Lọc nhanh:</span>
+        <button type="button" class="btn btn-sm btn-dark rounded-pill px-3 js-filter-donbh" data-filter="all">Tất cả</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 js-filter-donbh" data-filter="Đang xử lý">Đang xử lý</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 js-filter-donbh" data-filter="Đang vận chuyển">Đang vận chuyển</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 js-filter-donbh" data-filter="Đã giao">Đã giao</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 js-filter-donbh" data-filter="Đã hủy">Đã hủy</button>
+        @if (soChoDuyetXoa > 0)
+        {
+            <button type="button" class="btn btn-sm btn-outline-warning text-dark rounded-pill px-3 fw-semibold js-filter-donbh" data-filter="pending-delete">
+                ⏳ Chờ duyệt xóa (@soChoDuyetXoa)
+            </button>
+        }
+        @if (canSeeDeleted)
+        {
+            <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-semibold js-filter-donbh" data-filter="deleted">
+                🗑️ Đã bị xóa (@soDaXoa)
+            </button>
+        }
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light small text-uppercase text-muted">
+                <tr>
+                    <th class="ps-4">Mã đơn</th>
+                    <th>Khách hàng &amp; Giao tới</th>
+                    <th>Ngày đặt / Ngày giao</th>
+                    <th class="text-end">Tổng tiền</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end pe-4">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in ordersList)
+                {
+                    var maDon = item.MaDBH.Trim();
+                    var meta = OrderMetaHelper.GetDonBH(maDon, item.NgayGiao);
+                    string trangThai = meta.TrangThai;
+                    decimal tongTien = tongTienTheoDon.TryGetValue(maDon, out var tt) ? tt : 0;
+
+                    string badgeBg = trangThai switch
+                    {
+                        "Đã hủy" => "#FFD6D6",
+                        "Đã giao" => "#D0F4E0",
+                        "Đang vận chuyển" => "#BDCFFF",
+                        _ => "#FCF5BF"
+                    };
+
+                    string rowFilterTags = trangThai;
+                    if (meta.ChoDuyetXoa) rowFilterTags += " pending-delete";
+                    if (meta.DaXoaMem) rowFilterTags += " deleted";
+
+                    <tr class="donbh-row @(meta.DaXoaMem ? "table-danger bg-opacity-25" : "")" data-tags="@rowFilterTags">
+                        <td class="ps-4">
+                            <span class="badge bg-light text-dark border px-2 py-1 fw-semibold">@item.MaDBH</span>
+                            <div class="text-muted small">NV: @(item.NhanVien?.TenNV ?? item.MaNV.ToString())</div>
+                        </td>
+
+                        <td>
+                            <div class="fw-semibold text-dark">
+                                @(item.KhachHang != null ? $"{item.KhachHang.HoKH} {item.KhachHang.TenKH}".Trim() : $"Mã KH: {item.MaKH}")
+                            </div>
+                            <div class="text-muted small">📍 @item.DCGH</div>
+                            @if (item.XaPhuong != null)
+                            {
+                                <div class="text-muted" style="font-size: 0.75rem;">Khu vực: @item.XaPhuong.TenXP</div>
+                            }
+                        </td>
+
+                        <td class="small">
+                            <div><strong>Đặt:</strong> @item.NgayDat.ToString("dd/MM/yyyy HH:mm")</div>
+                            <div>
+                                <strong>Giao:</strong>
+                                @if (item.NgayGiao.HasValue)
+                                {
+                                    <span class="text-primary fw-semibold">@item.NgayGiao.Value.ToString("dd/MM/yyyy")</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted fst-italic">Chưa nhập ngày giao</span>
+                                }
+                            </div>
+                        </td>
+
+                        <td class="text-end fw-bold text-danger">
+                            @tongTien.ToString("N0")₫
+                        </td>
+
+                        <td>
+                            @if (meta.DaXoaMem)
+                            {
+                                <div class="d-inline-block px-2 py-1 rounded-3 bg-danger text-white fw-bold small mb-1">
+                                    🗑️ Đơn bán hàng đã bị xóa
+                                </div>
+                                <div class="text-danger small fw-semibold">
+                                    Lý do xóa: @(meta.LyDoXoa ?? "Không có")
+                                </div>
+                                <div class="text-muted" style="font-size: 0.74rem;">
+                                    Duyệt bởi: @meta.NguoiDuyetXoa (@meta.NgayDuyetXoa?.ToString("dd/MM/yyyy HH:mm"))
+                                </div>
+                            }
+                            else
+                            {
+                                <span class="badge rounded-pill px-3 py-1 text-dark fw-semibold border" style="background-color: @badgeBg;">
+                                    @trangThai
+                                </span>
+
+                                @if (trangThai == "Đã hủy" && !string.IsNullOrWhiteSpace(meta.LyDoHuy))
+                                {
+                                    <div class="text-danger small mt-1">Lý do hủy: @meta.LyDoHuy</div>
+                                }
+
+                                @if (meta.ChoDuyetXoa)
+                                {
+                                    <div class="mt-1 px-2 py-1 rounded-3 border border-warning small fw-semibold text-dark" style="background-color: #FCF5BF;">
+                                        ⏳ Đang chờ admin duyệt xóa
+                                        <div class="fw-normal text-muted" style="font-size: 0.75rem;">
+                                            NV @meta.NguoiYeuCauXoa: "@meta.LyDoYeuCauXoa"
+                                        </div>
+                                    </div>
+                                }
+                            }
+                        </td>
+
+                        <td class="text-end pe-4">
+                            <div class="d-inline-flex flex-wrap justify-content-end gap-1">
+                                <a asp-action="Details" asp-route-id="@maDon" class="btn btn-sm btn-outline-info rounded-pill px-3 fw-semibold">
+                                    Chi tiết
+                                </a>
+
+                                @if (!meta.DaXoaMem)
+                                {
+                                    @if (canCreateOrEdit)
+                                    {
+                                        <a asp-action="Edit" asp-route-id="@maDon" class="btn btn-sm btn-outline-warning text-dark rounded-pill px-3 fw-semibold">
+                                            Sửa
+                                        </a>
+
+                                        @if (trangThai != "Đã hủy" && trangThai != "Đã giao")
+                                        {
+                                            <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold"
+                                                    data-bs-toggle="modal" data-bs-target="#shipModal_@maDon">
+                                                🚚 Giao hàng
+                                            </button>
+
+                                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold js-staff-cancel-btn"
+                                                    data-madbh="@maDon">
+                                                🚫 Hủy đơn
+                                            </button>
+                                        }
+                                    }
+
+                                    <!-- Nếu đang chờ Admin duyệt xóa và người đăng nhập là Admin Phòng Kỹ thuật -->
+                                    @if (meta.ChoDuyetXoa && canApproveDelete)
+                                    {
+                                        <form asp-action="DuyetXoaDon" method="post" class="d-inline"
+                                              onsubmit="return confirm('Xác nhận đồng ý xóa đơn bán hàng @maDon?');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="maDBH" value="@maDon" />
+                                            <button type="submit" class="btn btn-sm btn-success rounded-pill px-3 fw-bold">
+                                                ✅ Duyệt xóa
+                                            </button>
+                                        </form>
+
+                                        <form asp-action="TuChoiXoaDon" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="maDBH" value="@maDon" />
+                                            <button type="submit" class="btn btn-sm btn-outline-dark rounded-pill px-2 fw-semibold">
+                                                ↩️ Từ chối
+                                            </button>
+                                        </form>
+                                    }
+                                    else if (!meta.ChoDuyetXoa && (canRequestDelete || canApproveDelete))
+                                    {
+                                        <!-- Phòng Kinh doanh (gửi ủy quyền + lý do) hoặc Admin -->
+                                        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-semibold js-request-delete-btn"
+                                                data-madbh="@maDon">
+                                            🗑️ Xóa
+                                        </button>
+                                    }
+                                }
+                            </div>
+                        </td>
+                    </tr>
+
+                    @if (canCreateOrEdit && !meta.DaXoaMem)
+                    {
+                        <!-- Modal Nhập ngày giao & Chuyển trạng thái -->
+                        <div class="modal fade" id="shipModal_@maDon" tabindex="-1" aria-hidden="true">
+                            <div class="modal-dialog modal-dialog-centered">
+                                <div class="modal-content border-0 rounded-4 shadow overflow-hidden">
+                                    <form asp-action="CapNhatGiaoHang" method="post">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="maDBH" value="@maDon" />
+                                        <div class="modal-header border-0 px-4 py-3" style="background-color: #B8C0FF;">
+                                            <h5 class="modal-title fw-bold text-dark">🚚 Cập nhật giao hàng - Đơn @maDon</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body p-4 text-start">
+                                            <div class="mb-3">
+                                                <label class="form-label fw-semibold small">Ngày giao hàng <span class="text-danger">*</span></label>
+                                                <input type="date" name="ngayGiao"
+                                                       value="@(item.NgayGiao?.ToString("yyyy-MM-dd") ?? DateTime.Today.ToString("yyyy-MM-dd"))"
+                                                       class="form-control rounded-3" required />
+                                            </div>
+                                            <div class="mb-1">
+                                                <label class="form-label fw-semibold small">Trạng thái đơn hàng <span class="text-danger">*</span></label>
+                                                <select name="trangThai" class="form-select rounded-3">
+                                                    <option value="Đang xử lý" selected="@(trangThai == "Đang xử lý")">Đang xử lý (Khách vẫn có thể hủy)</option>
+                                                    <option value="Đang vận chuyển" selected="@(trangThai == "Đang vận chuyển")">Đang vận chuyển</option>
+                                                    <option value="Đã giao" selected="@(trangThai == "Đã giao")">Đã giao</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer border-0 bg-light px-4 py-2">
+                                            <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Hủy</button>
+                                            <button type="submit" class="btn btn-dark rounded-pill px-4 fw-bold">Lưu cập nhật</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- MODAL 1: Nhân viên Hủy đơn hàng (Bước 1 Xác nhận -> Bước 2 Nhập lý do) -->
+<div class="modal fade" id="staffCancelOrderModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow overflow-hidden">
+            <div class="modal-header border-0 bg-warning text-dark px-4 py-3">
+                <h5 class="modal-title fw-bold">🚫 Xác nhận hủy đơn bán hàng</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+
+            <div id="staffCancelStep1" class="modal-body p-4">
+                <p class="fw-semibold text-dark mb-0">
+                    Bạn chắc chắn muốn hủy đơn hàng <strong id="staffCancelOrderCode"></strong>?
+                </p>
+            </div>
+            <div id="staffCancelStep1Footer" class="modal-footer border-0 bg-light px-4 py-2">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-4 fw-semibold" data-bs-dismiss="modal">Hủy</button>
+                <button type="button" id="btnStaffProceedCancel" class="btn btn-warning rounded-pill px-4 fw-bold">Xác nhận</button>
+            </div>
+
+            <form id="staffCancelStep2Form" asp-action="HuyDonHangNhanVien" method="post" class="d-none">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="maDBH" id="hiddenCancelMaDBH" />
+                <div class="modal-body p-4">
+                    <label class="form-label fw-bold text-dark">Lý do hủy đơn hàng <span class="text-danger">*</span></label>
+                    <textarea name="lyDoHuy" id="txtLyDoHuyDon" rows="3" class="form-control rounded-3"
+                              placeholder="Nhập lý do hủy đơn (khách hàng sẽ nhìn thấy lý do này)..." required></textarea>
+                </div>
+                <div class="modal-footer border-0 bg-light px-4 py-2">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Đóng</button>
+                    <button type="submit" class="btn btn-danger rounded-pill px-4 fw-bold">Hoàn tất hủy đơn</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 2: Nhân viên Kinh doanh Xóa đơn hàng (Bước 1 Xác nhận/Hủy -> Bước 2 Nhập lý do gửi Admin duyệt) -->
+<div class="modal fade" id="requestDeleteOrderModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow overflow-hidden">
+            <div class="modal-header border-0 bg-danger text-white px-4 py-3">
+                <h5 class="modal-title fw-bold">🗑️ Xác nhận xóa đơn bán hàng</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+
+            <div id="delOrderStep1" class="modal-body p-4">
+                <p class="fw-semibold text-dark mb-0">
+                    Bạn muốn xóa đơn bán hàng <strong id="delOrderCodeText"></strong>?
+                </p>
+            </div>
+            <div id="delOrderStep1Footer" class="modal-footer border-0 bg-light px-4 py-2">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-4 fw-semibold" data-bs-dismiss="modal">Hủy</button>
+                <button type="button" id="btnProceedDeleteReason" class="btn btn-danger rounded-pill px-4 fw-bold">Xác nhận</button>
+            </div>
+
+            <form id="delOrderStep2Form" asp-action="YeuCauXoaDon" method="post" class="d-none">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="maDBH" id="hiddenDeleteMaDBH" />
+                <div class="modal-body p-4">
+                    <label class="form-label fw-bold text-dark">Lý do xóa đơn hàng <span class="text-danger">*</span></label>
+                    <textarea name="lyDoXoa" id="txtLyDoXoaDon" rows="3" class="form-control rounded-3"
+                              placeholder="Nhập lý do xóa đơn để gửi Admin duyệt..." required></textarea>
+                    <div class="form-text text-muted">
+                        @(canApproveDelete
+                            ? "Đơn sẽ được xóa khỏi danh sách quản trị và lưu vết để Phòng Kế toán đối soát."
+                            : "Yêu cầu sẽ được gửi lên Admin. Đơn sẽ hiển thị trạng thái chờ Admin duyệt.")
+                    </div>
+                </div>
+                <div class="modal-footer border-0 bg-light px-4 py-2">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Đóng</button>
+                    <button type="submit" class="btn btn-danger rounded-pill px-4 fw-bold">
+                        @(canApproveDelete ? "Xác nhận xóa" : "Gửi Admin duyệt xóa")
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Lọc nhanh trạng thái trên bảng
+        document.querySelectorAll('.js-filter-donbh').forEach(btn => {
+            btn.addEventListener('click', function () {
+                document.querySelectorAll('.js-filter-donbh').forEach(b => {
+                    b.classList.remove('btn-dark');
+                    if (!b.classList.contains('btn-outline-warning') && !b.classList.contains('btn-outline-danger')) {
+                        b.classList.add('btn-outline-secondary');
+                    }
+                });
+                btn.classList.remove('btn-outline-secondary');
+                btn.classList.add('btn-dark');
+
+                const filter = btn.getAttribute('data-filter') || 'all';
+                document.querySelectorAll('.donbh-row').forEach(row => {
+                    if (!(row instanceof HTMLElement)) return;
+                    const tags = row.getAttribute('data-tags') || '';
+                    if (filter === 'all' || tags.includes(filter)) {
+                        row.classList.remove('d-none');
+                    } else {
+                        row.classList.add('d-none');
+                    }
+                });
+            });
+        });
+
+        // Modal 1: Hủy đơn hàng
+        document.querySelectorAll('.js-staff-cancel-btn').forEach(btn => {
+            btn.addEventListener('click', function () {
+                const ma = btn.getAttribute('data-madbh') || '';
+                const codeEl = document.getElementById('staffCancelOrderCode');
+                const hiddenEl = document.getElementById('hiddenCancelMaDBH');
+                const txtEl = document.getElementById('txtLyDoHuyDon');
+
+                if (codeEl) codeEl.innerText = ma;
+                if (hiddenEl instanceof HTMLInputElement) hiddenEl.value = ma;
+                if (txtEl instanceof HTMLTextAreaElement) txtEl.value = '';
+
+                document.getElementById('staffCancelStep1')?.classList.remove('d-none');
+                document.getElementById('staffCancelStep1Footer')?.classList.remove('d-none');
+                document.getElementById('staffCancelStep2Form')?.classList.add('d-none');
+
+                const bs = Reflect.get(window, 'bootstrap');
+                const modalEl = document.getElementById('staffCancelOrderModal');
+                if (modalEl && bs) bs.Modal.getOrCreateInstance(modalEl).show();
+            });
+        });
+
+        document.getElementById('btnStaffProceedCancel')?.addEventListener('click', function () {
+            document.getElementById('staffCancelStep1')?.classList.add('d-none');
+            document.getElementById('staffCancelStep1Footer')?.classList.add('d-none');
+            document.getElementById('staffCancelStep2Form')?.classList.remove('d-none');
+            document.getElementById('txtLyDoHuyDon')?.focus();
+        });
+
+        // Modal 2: Xóa đơn hàng (gửi Admin duyệt + nhập lý do)
+        document.querySelectorAll('.js-request-delete-btn').forEach(btn => {
+            btn.addEventListener('click', function () {
+                const ma = btn.getAttribute('data-madbh') || '';
+                const codeEl = document.getElementById('delOrderCodeText');
+                const hiddenEl = document.getElementById('hiddenDeleteMaDBH');
+                const txtEl = document.getElementById('txtLyDoXoaDon');
+
+                if (codeEl) codeEl.innerText = ma;
+                if (hiddenEl instanceof HTMLInputElement) hiddenEl.value = ma;
+                if (txtEl instanceof HTMLTextAreaElement) txtEl.value = '';
+
+                document.getElementById('delOrderStep1')?.classList.remove('d-none');
+                document.getElementById('delOrderStep1Footer')?.classList.remove('d-none');
+                document.getElementById('delOrderStep2Form')?.classList.add('d-none');
+
+                const bs = Reflect.get(window, 'bootstrap');
+                const modalEl = document.getElementById('requestDeleteOrderModal');
+                if (modalEl && bs) bs.Modal.getOrCreateInstance(modalEl).show();
+            });
+        });
+
+        document.getElementById('btnProceedDeleteReason')?.addEventListener('click', function () {
+            document.getElementById('delOrderStep1')?.classList.add('d-none');
+            document.getElementById('delOrderStep1Footer')?.classList.add('d-none');
+            document.getElementById('delOrderStep2Form')?.classList.remove('d-none');
+            document.getElementById('txtLyDoXoaDon')?.focus();
+        });
+    </script>
+}

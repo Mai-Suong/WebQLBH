@@ -1,0 +1,1102 @@
+﻿@using System.Text.Json
+@using WebQLBH.Models
+@inject WebQLBH.Data.AppDbContext DbContext
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+
+    var userSession = Context.Session.GetString("TenDN") ?? "";
+    var hoTenSession = Context.Session.GetString("HoTen") ?? userSession;
+    var roleSession = Context.Session.GetString("TenQuyen") ?? "";
+    var phongBanSession = Context.Session.GetString("TenPhongBan") ?? "";
+    var maKHStr = Context.Session.GetString("MaKH") ?? "";
+
+    bool isLoggedIn = !string.IsNullOrEmpty(userSession);
+    bool isCustomer = PermissionHelper.IsCustomer(Context.Session);
+    bool isStaffLoggedIn = PermissionHelper.IsStaff(Context.Session);
+    bool isAdminUser = PermissionHelper.IsAdminKyThuat(Context.Session);
+
+    bool isAdminArea = isStaffLoggedIn
+        && !currentController.Equals("Home", StringComparison.OrdinalIgnoreCase)
+        && !(currentController.Equals("SanPhams", StringComparison.OrdinalIgnoreCase) && currentAction.Equals("Details", StringComparison.OrdinalIgnoreCase))
+        && !(currentController.Equals("Account", StringComparison.OrdinalIgnoreCase)
+            && (currentAction == "Login" || currentAction == "Register" || currentAction == "CustomerProfile"));
+
+    bool isAdminProfilePage = currentController.Equals("Account", StringComparison.OrdinalIgnoreCase)
+        && currentAction.Equals("Profile", StringComparison.OrdinalIgnoreCase);
+
+    var moduleMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["SanPhams"] = "SanPham",
+        ["LoaiSPs"] = "LoaiSP",
+        ["NhomSPs"] = "NhomSP",
+        ["DonViTinhs"] = "DonViTinh",
+        ["DonBHs"] = "DonBH",
+        ["CTBHs"] = "CTBH",
+        ["DonMHs"] = "DonMH",
+        ["CTMHs"] = "CTMH",
+        ["KhachHangs"] = "KhachHang",
+        ["NhanViens"] = "NhanVien",
+        ["NhaCCs"] = "NhaCC",
+        ["PhongBans"] = "PhongBan",
+        ["Quyens"] = "Quyen",
+        ["PhanQuyens"] = "PhanQuyen",
+        ["Tinhs"] = "Tinh",
+        ["XaPhuongs"] = "XaPhuong"
+    };
+    var currentModule = moduleMap.TryGetValue(currentController, out var modName) ? modName : "";
+    bool canCreateCurrent = !string.IsNullOrEmpty(currentModule) && PermissionHelper.CanCreateOrEdit(Context.Session, currentModule);
+    bool canDeleteCurrent = !string.IsNullOrEmpty(currentModule) && PermissionHelper.CanDeleteDirect(Context.Session, currentModule);
+
+    var menuLoaiSPs = !isAdminArea ? DbContext.LoaiSPs.ToList() : new List<WebQLBH.Models.LoaiSP>();
+    var menuNhomSPs = !isAdminArea ? DbContext.NhomSPs.ToList() : new List<WebQLBH.Models.NhomSP>();
+
+    var nhomSpMapJson = isAdminArea
+        ? JsonSerializer.Serialize(DbContext.NhomSPs.ToDictionary(n => n.MaNSP.ToString(), n => n.TenNSP))
+        : "{}";
+
+    int cartCount = 0;
+    var cartJson = Context.Session.GetString("UserCart");
+    if (!string.IsNullOrEmpty(cartJson))
+    {
+        var cartList = JsonSerializer.Deserialize<List<WebQLBH.Models.CartItem>>(cartJson);
+        cartCount = cartList?.Sum(x => x.SoLuong) ?? 0;
+    }
+
+    string customerAvatarUrl = "";
+    if (isCustomer && !string.IsNullOrEmpty(maKHStr))
+    {
+        var avatarPath = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "wwwroot", "images", "avatars", $"kh_{maKHStr}.jpg");
+        if (System.IO.File.Exists(avatarPath))
+        {
+            customerAvatarUrl = $"/images/avatars/kh_{maKHStr}.jpg?v={System.IO.File.GetLastWriteTimeUtc(avatarPath).Ticks}";
+        }
+    }
+
+    var adminIndexUrl = !string.IsNullOrEmpty(currentController) ? Url.Action("Index", currentController) : "/Account/Dashboard";
+}
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - WebQLBH</title>
+    <link rel="icon" type="image/png" href="~/images/favicon.png?v=1" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <style>
+        .admin-sidebar .list-group-item {
+            border: none;
+            border-radius: 8px !important;
+            margin-bottom: 4px;
+            font-size: 0.9rem;
+            color: #334155;
+            padding: 9px 14px;
+            transition: all 0.15s;
+        }
+
+            .admin-sidebar .list-group-item:hover {
+                background-color: #f3ecff;
+                color: #111827;
+            }
+
+            .admin-sidebar .list-group-item.active {
+                background-color: #D7C5FF !important;
+                color: #111827 !important;
+                font-weight: 700;
+            }
+
+        .admin-sidebar-heading {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #94a3b8;
+            padding: 10px 14px 4px;
+            letter-spacing: 0.5px;
+        }
+
+        /* Khung lớn bao ngoài toàn bộ khu vực Quản trị (màu #BDCFFF) */
+        .admin-main-card {
+            background-color: #BDCFFF !important;
+            border: 1px solid rgba(255, 255, 255, 0.85);
+        }
+
+            .admin-main-card .text-muted {
+                color: #334155 !important;
+            }
+
+            .admin-main-card .table-responsive {
+                background-color: #ffffff !important;
+                border-radius: 16px !important;
+                box-shadow: 0 2px 8px rgba(17, 24, 39, 0.06);
+            }
+
+        /* 2 khung bên trong trang Thông tin tài khoản Quản trị màu #FED5FF */
+        .admin-profile-view .row > [class*="col-"] > .bg-white,
+        .admin-profile-view .row > [class*="col-"] > .card {
+            background-color: #FED5FF !important;
+            border-color: #ffffff !important;
+        }
+
+        /* Thẻ "Quản trị hệ thống" trên trang Profile màu #D0F4E0 */
+        .admin-profile-view .badge.bg-primary,
+        .admin-profile-view .btn-primary,
+        .admin-profile-role-mint {
+            background-color: #D0F4E0 !important;
+            color: #111827 !important;
+            border: 1.5px solid #96ddb7 !important;
+            font-weight: 700 !important;
+        }
+
+        /* Nút "Lưu mật khẩu mới" & "Quay lại Dashboard" màu #D0F4E0 + hiệu ứng nổi */
+        .admin-profile-view form button[type="submit"],
+        .admin-profile-view form input[type="submit"],
+        .admin-profile-view form a.btn,
+        .admin-profile-mint-btn {
+            background-color: #D0F4E0 !important;
+            color: #111827 !important;
+            border: 1.5px solid #96ddb7 !important;
+            font-weight: 600 !important;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease !important;
+        }
+
+            .admin-profile-view form button[type="submit"]:hover,
+            .admin-profile-view form input[type="submit"]:hover,
+            .admin-profile-view form a.btn:hover,
+            .admin-profile-mint-btn:hover {
+                background-color: #b7ebd0 !important;
+                color: #000000 !important;
+                transform: translateY(-2.5px);
+                box-shadow: 0 8px 18px rgba(17, 24, 39, 0.15) !important;
+            }
+
+        /* Nút con mắt xem mật khẩu nằm gọn bên trong ô input trắng */
+        .profile-eye-btn {
+            position: absolute;
+            top: 50%;
+            right: 10px;
+            transform: translateY(-50%);
+            border: none !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            padding: 4px 6px;
+            font-size: 1.15rem;
+            line-height: 1;
+            cursor: pointer;
+            z-index: 5;
+        }
+
+        /* Nút Thêm mới / Thêm sản phẩm màu #D0F4E0 + hiệu ứng nổi */
+        .admin-main-card a[href*="/Create"],
+        .admin-main-card .btn-mint-add {
+            background-color: #D0F4E0 !important;
+            color: #111827 !important;
+            border: 1.5px solid #96ddb7 !important;
+            font-weight: 600 !important;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease !important;
+        }
+
+            .admin-main-card a[href*="/Create"]:hover,
+            .admin-main-card .btn-mint-add:hover {
+                background-color: #b7ebd0 !important;
+                color: #000000 !important;
+                transform: translateY(-2.5px);
+                box-shadow: 0 8px 18px rgba(17, 24, 39, 0.15) !important;
+            }
+
+        /* Hiệu ứng nổi cho các nút Lọc nhanh (rounded-pill) và các nút Chi tiết, Sửa, Xóa */
+        .admin-main-card .btn.rounded-pill,
+        .admin-main-card a.rounded-pill,
+        .admin-main-card button.rounded-pill,
+        .admin-main-card table td .btn {
+            transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease, color 0.18s ease !important;
+        }
+
+            .admin-main-card .btn.rounded-pill:hover:not(:disabled),
+            .admin-main-card a.rounded-pill:hover,
+            .admin-main-card button.rounded-pill:hover:not(:disabled),
+            .admin-main-card table td .btn:hover:not(:disabled) {
+                transform: translateY(-2.5px);
+                box-shadow: 0 6px 14px rgba(17, 24, 39, 0.16) !important;
+            }
+
+        .hover-dropdown:hover > .dropdown-menu {
+            display: block;
+            margin-top: 0;
+        }
+
+        .hover-dropdown .dropdown-menu {
+            border: none;
+            border-radius: 12px;
+            min-width: 240px;
+        }
+
+        .sub-arrow {
+            display: inline-block;
+            font-size: 1.15rem;
+            line-height: 1;
+            transition: transform 0.2s ease;
+        }
+
+            .sub-arrow.open {
+                transform: rotate(90deg);
+            }
+
+        .cart-nav-btn {
+            background-color: #ffffff !important;
+            color: #111827 !important;
+            border: 1px solid #111827 !important;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+            .cart-nav-btn:hover {
+                background-color: #FED5FF !important;
+                color: #000000 !important;
+                transform: translateY(-1px);
+            }
+
+        .btn-continue-shopping {
+            background-color: #FFFFFF !important;
+            color: #111827 !important;
+            border: 1px solid #111827 !important;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease !important;
+        }
+
+            .btn-continue-shopping:hover {
+                background-color: #FFF2F7 !important;
+                color: #111827 !important;
+                transform: translateY(-3px);
+                box-shadow: 0 8px 18px rgba(17, 24, 39, 0.16) !important;
+            }
+    </style>
+</head>
+<body class="bg-light d-flex flex-column min-vh-100">
+
+    @if (!isAdminArea)
+    {
+        <!-- ========================================================= -->
+        <!-- GIAO DIỆN 1: TRANG KHÁCH HÀNG (HEADER MÀU #D7C5FF)        -->
+        <!-- ========================================================= -->
+        <header class="sticky-top shadow-sm">
+            <nav class="navbar navbar-expand-lg navbar-light" style="background-color: #D7C5FF;">
+                <div class="container">
+                    <a class="navbar-brand fw-bolder fs-4 text-dark d-flex align-items-center gap-2" asp-controller="Home" asp-action="Index">
+                        <span class="badge bg-dark px-2 py-1" style="color: #D7C5FF;">WEB</span>
+                        <span>SieuThiMiNi.com</span>
+                    </a>
+
+                    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar">
+                        <span class="navbar-toggler-icon"></span>
+                    </button>
+
+                    <div class="collapse navbar-collapse" id="mainNavbar">
+                        <form asp-controller="Home" asp-action="Index" method="get" autocomplete="on" class="d-flex mx-auto my-2 my-lg-0 flex-grow-1 px-lg-3" style="max-width: 440px;">
+                            <div class="input-group">
+                                <input type="text" name="tuKhoa" value="@ViewBag.TuKhoa"
+                                       autocomplete="on"
+                                       class="form-control border-0"
+                                       placeholder="Bạn tìm gì... (iPhone, Laptop, Nồi chiên...)" />
+                                <button class="btn btn-dark fw-semibold px-3" type="submit">Tìm</button>
+                            </div>
+                        </form>
+
+                        <ul class="navbar-nav ms-auto align-items-center gap-2 flex-wrap">
+                            <li class="nav-item dropdown hover-dropdown">
+                                <a class="nav-link dropdown-toggle fw-semibold text-dark"
+                                   asp-controller="Home" asp-action="Index" role="button">
+                                    Trang chủ
+                                </a>
+                                <ul class="dropdown-menu dropdown-menu-end shadow py-2">
+                                    <li>
+                                        <button type="button"
+                                                class="dropdown-item py-2 fw-medium d-flex justify-content-between align-items-center js-category-toggle"
+                                                data-target="subMenuNhomSP">
+                                            <span>Nhóm sản phẩm</span>
+                                            <span class="sub-arrow fw-bold text-secondary">&rsaquo;</span>
+                                        </button>
+                                        <div id="subMenuNhomSP" class="d-none bg-light border-top py-1 js-category-list" style="max-height: 240px; overflow-y: auto;">
+                                            @foreach (var nhom in menuNhomSPs)
+                                            {
+                                                <a class="dropdown-item" asp-controller="Home" asp-action="NhomSanPham" asp-route-maNSP="@nhom.MaNSP">
+                                                    @nhom.TenNSP
+                                                </a>
+                                            }
+                                        </div>
+                                    </li>
+                                </ul>
+                            </li>
+
+                            <!-- Nút Giỏ hàng với icon xe đẩy màu hồng -->
+                            <li class="nav-item">
+                                <a class="btn btn-sm fw-semibold px-3 py-2 rounded-3 shadow-sm cart-nav-btn d-inline-flex align-items-center gap-1"
+                                   asp-controller="Home" asp-action="Cart">
+                                    <svg width="20" height="20" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                        <path d="M4 10H13L21 40H52L58 18H16" stroke="#F02291" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+                                        <path d="M18 25H55M20 32.5H53M27 18V40M37 18V40M47 18V40" stroke="#F02291" stroke-width="3" stroke-linecap="round" />
+                                        <path d="M21 40L17 47C16.2 48.5 17.3 50 19 50H53" stroke="#F02291" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+                                        <circle cx="23" cy="56" r="4.5" fill="#FFFFFF" stroke="#F02291" stroke-width="4" />
+                                        <circle cx="49" cy="56" r="4.5" fill="#FFFFFF" stroke="#F02291" stroke-width="4" />
+                                    </svg>
+                                    <span>Giỏ hàng</span>
+                                    <span class="badge rounded-pill bg-danger text-white ms-1">@cartCount</span>
+                                </a>
+                            </li>
+
+                            <!-- Mục Đơn hàng đã mua (chỉ hiển thị khi Khách hàng đã đăng nhập tài khoản) -->
+                            @if (isCustomer)
+                            {
+                                <li class="nav-item">
+                                    <a class="btn btn-sm fw-semibold px-3 py-2 rounded-3 shadow-sm cart-nav-btn d-inline-flex align-items-center gap-2"
+                                       asp-controller="Home" asp-action="MyOrders">
+                                        <svg width="21" height="21" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                            <path d="M4 11H12L19 39H51L56 21H48" stroke="#111827" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+                                            <path d="M16 25H26M18 32H49M25 26V39M35 31V39M45 26V39" stroke="#111827" stroke-width="3" stroke-linecap="round" />
+                                            <circle cx="38" cy="18" r="12" fill="#FFFFFF" stroke="#E9356C" stroke-width="4.5" />
+                                            <path d="M32.5 18L36.5 22L44 14.5" stroke="#E9356C" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+                                            <circle cx="22" cy="50" r="5" fill="#E9356C" stroke="#111827" stroke-width="3.5" />
+                                            <circle cx="47" cy="50" r="5" fill="#E9356C" stroke="#111827" stroke-width="3.5" />
+                                        </svg>
+                                        <span>Đơn hàng đã mua</span>
+                                    </a>
+                                </li>
+                            }
+
+                            <!-- Nút Tài khoản -->
+                            <li class="nav-item">
+                                @if (isStaffLoggedIn)
+                                {
+                                    <a class="btn btn-dark btn-sm fw-semibold px-3 py-2 rounded-3" asp-controller="Account" asp-action="Dashboard">
+                                        Quản trị
+                                    </a>
+                                }
+                                else if (isCustomer)
+                                {
+                                    <div class="d-flex align-items-center gap-2">
+                                        <a asp-controller="Account" asp-action="CustomerProfile"
+                                           class="btn btn-dark btn-sm fw-semibold px-3 py-2 rounded-3 d-flex align-items-center gap-2"
+                                           style="color: #FED5FF;"
+                                           title="Bấm để cập nhật thông tin tài khoản, địa chỉ và mật khẩu">
+                                            @if (!string.IsNullOrEmpty(customerAvatarUrl))
+                                            {
+                                                <img src="@customerAvatarUrl" alt="Avatar" class="rounded-circle object-fit-cover" style="width: 22px; height: 22px;" />
+                                            }
+                                            else
+                                            {
+                                                <span>👤</span>
+                                            }
+                                            <span>@hoTenSession</span>
+                                        </a>
+                                        <a class="btn btn-outline-dark btn-sm fw-semibold px-2 py-2 rounded-3"
+                                           asp-controller="Account" asp-action="Logout">
+                                            Đăng xuất
+                                        </a>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <a class="btn btn-dark btn-sm fw-semibold px-3 py-2 rounded-3" asp-controller="Account" asp-action="Login">
+                                        Đăng nhập / Đăng ký
+                                    </a>
+                                }
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </nav>
+        </header>
+
+        <div class="container py-4 main-wrapper flex-grow-1">
+            <main role="main">
+                @RenderBody()
+            </main>
+        </div>
+
+        <footer class="border-top py-3 text-dark mt-auto" style="background-color: #D7C5FF;">
+            <div class="container text-center">
+                <p class="mb-0 fw-bold text-dark small">SieuThiMiNi - WebQLBH</p>
+                <small style="font-size: 0.8rem;">Phát Triển Ứng Dụng Web - Sầm Thị Mai Sương</small>
+            </div>
+        </footer>
+    }
+    else
+    {
+        <!-- ========================================================= -->
+        <!-- GIAO DIỆN 2: KHU VỰC QUẢN TRỊ (ĐỒNG BỘ MÀU & FOOTER)       -->
+        <!-- ========================================================= -->
+        <header class="sticky-top shadow-sm" style="background-color: #D7C5FF;">
+            <div class="container-fluid px-4 py-2 d-flex justify-content-between align-items-center">
+                <a class="text-dark text-decoration-none fw-bolder fs-5 d-flex align-items-center gap-2" asp-controller="Account" asp-action="Dashboard">
+                    <span class="badge bg-dark px-2 py-1" style="color: #D7C5FF;">WEB</span>
+                    <span>QUẢN TRỊ HỆ THỐNG</span>
+                </a>
+
+                <div class="d-flex align-items-center gap-2">
+                    <a asp-controller="Home" asp-action="Index" class="btn btn-sm fw-semibold px-3 py-2 rounded-3 cart-nav-btn">
+                        ↗ Xem trang web
+                    </a>
+                    <a asp-controller="Account" asp-action="Profile"
+                       class="btn btn-dark btn-sm fw-semibold px-3 py-2 rounded-3 d-flex align-items-center gap-1"
+                       style="color: #FED5FF;"
+                       title="Xem hồ sơ và đổi mật khẩu">
+                        <span>👤</span>
+                        <span>@userSession</span>
+                    </a>
+                    <a asp-controller="Account" asp-action="Logout" class="btn btn-outline-dark btn-sm fw-semibold px-3 py-2 rounded-3">
+                        Đăng xuất
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <div class="container-fluid px-4 py-4 main-wrapper flex-grow-1">
+            <div class="mb-3">
+                <span class="badge rounded-pill px-3 py-2 fw-semibold shadow-sm"
+                      style="background-color: #FED5FF; color: #111827; border: 1px solid #e9b8f5; font-size: 0.85rem;">
+                    👤 @hoTenSession (@(string.IsNullOrEmpty(phongBanSession) ? roleSession : $"{phongBanSession} - {roleSession}"))
+                </span>
+            </div>
+
+            <div class="row g-4">
+                <!-- CỘT TRÁI: SIDEBAR MENU -->
+                <div class="col-lg-2 col-md-3">
+                    <div class="bg-white rounded-4 shadow-sm p-2 admin-sidebar">
+                        <div class="list-group">
+                            <a asp-controller="Account" asp-action="Dashboard"
+                               class="list-group-item d-flex align-items-center gap-2 @(currentController == "Account" && currentAction == "Dashboard" ? "active" : "")">
+                                <svg width="19" height="19" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                    <path d="M32 6L6 28H14V56C14 57.5 15.2 58.5 16.8 58.5H47.2C48.8 58.5 50 57.5 50 56V28H58L32 6Z" fill="#A8E1E6" stroke="#000000" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" />
+                                    <circle cx="21" cy="21" r="2.2" fill="#000000" />
+                                    <path d="M25.5 17L30 13" stroke="#000000" stroke-width="4" stroke-linecap="round" />
+                                    <path d="M32 45C32 45 21 38 21 30.5C21 26.8 24 24 27.5 24C29.8 24 31.3 25.3 32 26.8C32.7 25.3 34.2 24 36.5 24C40 24 43 26.8 43 30.5C43 38 32 45 32 45Z" fill="#F79B9B" stroke="#000000" stroke-width="4" stroke-linejoin="round" />
+                                    <circle cx="43.5" cy="46.5" r="2" fill="#000000" />
+                                    <path d="M43.5 51V54.5" stroke="#000000" stroke-width="3.8" stroke-linecap="round" />
+                                </svg>
+                                <span>Dashboard</span>
+                            </a>
+
+                            @if (PermissionHelper.CanView(Context.Session, "SanPham"))
+                            {
+                                <div class="admin-sidebar-heading">Hàng hóa</div>
+                                <a asp-controller="SanPhams" asp-action="Index" class="list-group-item @(currentController == "SanPhams" ? "active" : "")">Sản phẩm</a>
+                                <a asp-controller="LoaiSPs" asp-action="Index" class="list-group-item @(currentController == "LoaiSPs" ? "active" : "")">Loại sản phẩm</a>
+                                <a asp-controller="NhomSPs" asp-action="Index" class="list-group-item @(currentController == "NhomSPs" ? "active" : "")">Nhóm sản phẩm</a>
+                                <a asp-controller="DonViTinhs" asp-action="Index" class="list-group-item @(currentController == "DonViTinhs" ? "active" : "")">Đơn vị tính</a>
+                            }
+
+                            @if (PermissionHelper.CanView(Context.Session, "DonBH") || PermissionHelper.CanView(Context.Session, "DonMH"))
+                            {
+                                <div class="admin-sidebar-heading">Đơn hàng</div>
+                            }
+                            @if (PermissionHelper.CanView(Context.Session, "DonBH"))
+                            {
+                                <a asp-controller="DonBHs" asp-action="Index" class="list-group-item @(currentController == "DonBHs" ? "active" : "")">Đơn bán hàng</a>
+                                <a asp-controller="CTBHs" asp-action="Index" class="list-group-item @(currentController == "CTBHs" ? "active" : "")">Chi tiết bán hàng</a>
+                            }
+                            @if (PermissionHelper.CanView(Context.Session, "DonMH"))
+                            {
+                                <a asp-controller="DonMHs" asp-action="Index" class="list-group-item @(currentController == "DonMHs" ? "active" : "")">Đơn mua hàng</a>
+                                <a asp-controller="CTMHs" asp-action="Index" class="list-group-item @(currentController == "CTMHs" ? "active" : "")">Chi tiết mua hàng</a>
+                            }
+
+                            @if (PermissionHelper.CanView(Context.Session, "KhachHang")
+                                || PermissionHelper.CanView(Context.Session, "NhanVien")
+                                || PermissionHelper.CanView(Context.Session, "NhaCC")
+                                || PermissionHelper.CanView(Context.Session, "PhongBan"))
+                            {
+                                <div class="admin-sidebar-heading">Đối tác &amp; Nhân sự</div>
+                            }
+                            @if (PermissionHelper.CanView(Context.Session, "KhachHang"))
+                            {
+                                <a asp-controller="KhachHangs" asp-action="Index" class="list-group-item @(currentController == "KhachHangs" ? "active" : "")">Khách hàng</a>
+                            }
+                            @if (PermissionHelper.CanView(Context.Session, "NhanVien"))
+                            {
+                                <a asp-controller="NhanViens" asp-action="Index" class="list-group-item @(currentController == "NhanViens" ? "active" : "")">Nhân viên</a>
+                            }
+                            @if (PermissionHelper.CanView(Context.Session, "NhaCC"))
+                            {
+                                <a asp-controller="NhaCCs" asp-action="Index" class="list-group-item @(currentController == "NhaCCs" ? "active" : "")">Nhà cung cấp</a>
+                            }
+                            @if (PermissionHelper.CanView(Context.Session, "PhongBan"))
+                            {
+                                <a asp-controller="PhongBans" asp-action="Index" class="list-group-item @(currentController == "PhongBans" ? "active" : "")">Phòng ban</a>
+                            }
+
+                            @if (isAdminUser)
+                            {
+                                <div class="admin-sidebar-heading">Hệ thống &amp; Địa giới</div>
+                                <a asp-controller="Quyens" asp-action="Index" class="list-group-item @(currentController == "Quyens" ? "active" : "")">Quyền</a>
+                                <a asp-controller="PhanQuyens" asp-action="Index" class="list-group-item @(currentController == "PhanQuyens" ? "active" : "")">Phân quyền</a>
+                                <a asp-controller="Tinhs" asp-action="Index" class="list-group-item @(currentController == "Tinhs" ? "active" : "")">Tỉnh / Thành</a>
+                                <a asp-controller="XaPhuongs" asp-action="Index" class="list-group-item @(currentController == "XaPhuongs" ? "active" : "")">Xã / Phường</a>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CỘT PHẢI: NỘI DUNG DASHBOARD HOẶC BẢNG DỮ LIỆU (NỀN #BDCFFF) -->
+                <div class="col-lg-10 col-md-9">
+                    <div class="admin-main-card @(isAdminProfilePage ? "admin-profile-view" : "") rounded-4 shadow-sm p-4">
+                        @if (TempData["Error"] != null && currentController != "DonMHs" && currentController != "DonBHs")
+                        {
+                            <div class="alert alert-danger alert-dismissible fade show rounded-3 small fw-semibold shadow-sm" role="alert">
+                                ⚠️ @TempData["Error"]
+                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                            </div>
+                        }
+                        @if (TempData["Success"] != null && currentController != "DonMHs" && currentController != "DonBHs")
+                        {
+                            <div class="alert alert-success alert-dismissible fade show rounded-3 small fw-semibold shadow-sm" role="alert">
+                                ✅ @TempData["Success"]
+                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                            </div>
+                        }
+                        @RenderBody()
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer class="border-top py-3 text-dark mt-auto" style="background-color: #D7C5FF;">
+            <div class="container text-center">
+                <p class="mb-0 fw-bold text-dark small">SieuThiMiNi - WebQLBH</p>
+                <small style="font-size: 0.8rem;">Phát Triển Ứng Dụng Web - Sầm Thị Mai Sương</small>
+            </div>
+        </footer>
+    }
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+
+    @if (!isAdminArea)
+    {
+        <script>
+            document.querySelectorAll('.js-category-toggle').forEach(btn => {
+                btn.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+
+                    const targetId = btn.getAttribute('data-target');
+                    if (!targetId) return;
+
+                    const targetList = document.getElementById(targetId);
+                    const arrow = btn.querySelector('.sub-arrow');
+                    if (!targetList) return;
+
+                    const isHidden = targetList.classList.contains('d-none');
+
+                    document.querySelectorAll('.js-category-list').forEach(el => el.classList.add('d-none'));
+                    document.querySelectorAll('.sub-arrow').forEach(ic => ic.classList.remove('open'));
+
+                    if (isHidden) {
+                        targetList.classList.remove('d-none');
+                        if (arrow) arrow.classList.add('open');
+                    }
+                });
+            });
+        </script>
+    }
+    else
+    {
+        <script>
+            document.addEventListener("DOMContentLoaded", function () {
+                const mainCard = document.querySelector(".admin-main-card");
+                if (!(mainCard instanceof HTMLElement)) return;
+
+                // Tùy chỉnh riêng trang Thông tin tài khoản Quản trị (/Account/Profile)
+                if (mainCard.classList.contains("admin-profile-view")) {
+                    // 1. Đổi thẻ "Quản trị hệ thống" sang màu #D0F4E0
+                    mainCard.querySelectorAll("span, div, button, a").forEach(el => {
+                        if (!(el instanceof HTMLElement)) return;
+                        if (el.children.length === 0 && (el.textContent || "").trim() === "Quản trị hệ thống") {
+                            el.classList.remove("bg-primary", "btn-primary", "text-white");
+                            el.classList.add("admin-profile-role-mint");
+                        }
+                    });
+
+                    // 2. Đổi nút "Lưu mật khẩu mới" & "Quay lại Dashboard" sang #D0F4E0 + hiệu ứng nổi
+                    mainCard.querySelectorAll("button, input[type='submit'], a.btn").forEach(btn => {
+                        if (!(btn instanceof HTMLElement)) return;
+                        const label = (btn.textContent || btn.getAttribute("value") || "").trim();
+                        if (label.includes("Lưu mật khẩu") || label.includes("Quay lại Dashboard")) {
+                            btn.classList.remove("btn-dark", "btn-primary", "btn-outline-secondary", "btn-secondary");
+                            btn.classList.add("admin-profile-mint-btn");
+                        }
+                    });
+
+                    // 3. Đổi các ô mật khẩu & icon mắt sang kiểu emoji 👁️ nằm bên trong ô input trắng như Ảnh 3
+                    mainCard.querySelectorAll("input[type='password']").forEach(pwdInput => {
+                        if (!(pwdInput instanceof HTMLInputElement)) return;
+                        const group = pwdInput.closest(".input-group");
+                        if (!(group instanceof HTMLElement)) return;
+
+                        group.classList.remove("input-group");
+                        group.classList.add("position-relative");
+
+                        pwdInput.classList.add("rounded-3", "pe-5");
+
+                        const oldBtn = group.querySelector("button");
+                        if (oldBtn) oldBtn.remove();
+
+                        const eyeBtn = document.createElement("button");
+                        eyeBtn.type = "button";
+                        eyeBtn.className = "profile-eye-btn";
+                        eyeBtn.setAttribute("aria-label", "Hiện hoặc ẩn mật khẩu");
+                        eyeBtn.textContent = "👁️";
+
+                        eyeBtn.addEventListener("click", function () {
+                            const isHidden = pwdInput.type === "password";
+                            pwdInput.type = isHidden ? "text" : "password";
+                            eyeBtn.textContent = isHidden ? "🙈" : "👁️";
+                        });
+
+                        group.appendChild(eyeBtn);
+                    });
+                }
+
+                const adminIndexUrl = '@adminIndexUrl';
+                const activeMenu = document.querySelector(".admin-sidebar .list-group-item.active");
+                const pageName = (activeMenu?.textContent || "").replace("📊", "").trim() || "Dữ liệu";
+                const canCreateCurrent = @(canCreateCurrent.ToString().ToLower());
+                const canDeleteCurrent = @(canDeleteCurrent.ToString().ToLower());
+                const isNhanVienPage = '@currentController'.toLowerCase() === 'nhanviens';
+                const nhomSpMap = @Html.Raw(nhomSpMapJson);
+
+                const fieldDictionary = new Map([
+                    ["masp", "Mã sản phẩm"],
+                    ["tensp", "Tên sản phẩm"],
+                    ["dongia", "Đơn giá"],
+                    ["anhsp", "Ảnh sản phẩm"],
+                    ["motatt", "Mô tả tóm tắt"],
+                    ["mota", "Mô tả"],
+                    ["thongtinct", "Thông tin chi tiết"],
+                    ["malsp", "Mã loại sản phẩm"],
+                    ["tenlsp", "Tên loại sản phẩm"],
+                    ["loaisp", "Loại sản phẩm"],
+                    ["mansp", "Mã nhóm sản phẩm"],
+                    ["tennsp", "Tên nhóm sản phẩm"],
+                    ["nhomsp", "Nhóm sản phẩm"],
+                    ["madvt", "Mã đơn vị tính"],
+                    ["tendvt", "Tên đơn vị tính"],
+                    ["donvitinh", "Đơn vị tính"],
+                    ["madbh", "Mã đơn bán hàng"],
+                    ["madb", "Mã đơn bán"],
+                    ["donbh", "Đơn bán hàng"],
+                    ["madh", "Mã đơn hàng"],
+                    ["madmh", "Mã đơn mua hàng"],
+                    ["donmh", "Đơn mua hàng"],
+                    ["ngaydat", "Ngày đặt hàng"],
+                    ["ngaygiao", "Ngày giao hàng"],
+                    ["ngaynhap", "Ngày nhập hàng"],
+                    ["ngaymua", "Ngày mua hàng"],
+                    ["dcgh", "Địa chỉ giao hàng"],
+                    ["slb", "Số lượng bán"],
+                    ["dgb", "Đơn giá bán"],
+                    ["slm", "Số lượng mua"],
+                    ["dgm", "Đơn giá mua"],
+                    ["thanhtien", "Thành tiền"],
+                    ["tongtien", "Tổng tiền"],
+                    ["makh", "Mã khách hàng"],
+                    ["hokh", "Họ khách hàng"],
+                    ["tenkh", "Tên khách hàng"],
+                    ["khachhang", "Khách hàng"],
+                    ["manv", "Mã nhân viên"],
+                    ["honv", "Họ nhân viên"],
+                    ["tennv", "Tên nhân viên"],
+                    ["nhanvien", "Nhân viên"],
+                    ["gioitinh", "Giới tính"],
+                    ["ngaysinh", "Ngày sinh"],
+                    ["dienthoai", "Số điện thoại"],
+                    ["sdt", "Số điện thoại"],
+                    ["email", "Email"],
+                    ["diachi", "Địa chỉ"],
+                    ["tendn", "Tên đăng nhập"],
+                    ["matkhau", "Mật khẩu"],
+                    ["anhnv", "Ảnh nhân viên"],
+                    ["mancc", "Mã nhà cung cấp"],
+                    ["tenncc", "Tên nhà cung cấp"],
+                    ["nhacc", "Nhà cung cấp"],
+                    ["mapb", "Mã phòng ban"],
+                    ["tenpb", "Tên phòng ban"],
+                    ["phongban", "Phòng ban"],
+                    ["maquyen", "Mã quyền"],
+                    ["tenquyen", "Tên quyền"],
+                    ["quyen", "Quyền hạn"],
+                    ["matinh", "Mã tỉnh / thành phố"],
+                    ["tentinh", "Tên tỉnh / thành phố"],
+                    ["tinh", "Tỉnh / thành phố"],
+                    ["maxp", "Mã xã / phường"],
+                    ["tenxp", "Tên xã / phường"],
+                    ["xaphuong", "Xã / phường"],
+                    ["sanpham", "Sản phẩm"],
+                    ["ghichu", "Ghi chú"],
+                    ["trangthai", "Trạng thái"]
+                ]);
+
+                function toVietnameseLabel(rawText = "") {
+                    const clean = rawText.replace(/\*/g, "").trim();
+                    const key = clean.toLowerCase().replace(/\s+/g, "");
+                    const mapped = fieldDictionary.get(key);
+                    if (mapped) return mapped;
+
+                    return clean
+                        .replace(/\bSLB\b/gi, "Số lượng bán")
+                        .replace(/\bDGB\b/gi, "Đơn giá bán")
+                        .replace(/\bSLM\b/gi, "Số lượng mua")
+                        .replace(/\bDGM\b/gi, "Đơn giá mua")
+                        .replace(/\bDBH\b/gi, "Đơn bán hàng")
+                        .replace(/\bDB\b/gi, "Đơn bán")
+                        .replace(/\bDMH\b/gi, "Đơn mua hàng")
+                        .replace(/\bDH\b/gi, "Đơn hàng")
+                        .replace(/\bDCGH\b/gi, "Địa chỉ giao hàng")
+                        .replace(/\bDVT\b/gi, "Đơn vị tính")
+                        .replace(/\bLSP\b/gi, "Loại sản phẩm")
+                        .replace(/\bNSP\b/gi, "Nhóm sản phẩm")
+                        .replace(/\bSP\b/gi, "Sản phẩm");
+                }
+
+                const h1 = mainCard.querySelector("h1");
+                let pageMode = "other";
+
+                if (h1 instanceof HTMLElement) {
+                    const rawTitle = (h1.textContent || "").trim().toLowerCase();
+                    if (rawTitle === "index") {
+                        pageMode = "index";
+                        h1.innerHTML = `<span class="fs-3 fw-bold text-dark">Quản lý ${pageName}</span>`;
+                    } else if (rawTitle === "create" || rawTitle.includes("thêm mới")) {
+                        pageMode = "create";
+                        h1.innerHTML = `<span class="fs-3 fw-bold text-dark">➕ Thêm mới ${pageName}</span>`;
+                    } else if (rawTitle === "edit" || rawTitle.includes("cập nhật")) {
+                        pageMode = "edit";
+                        h1.innerHTML = `<span class="fs-3 fw-bold text-dark">✏️ Cập nhật ${pageName}</span>`;
+                    } else if (rawTitle === "details" || rawTitle.includes("chi tiết")) {
+                        pageMode = "details";
+                        h1.innerHTML = `<span class="fs-3 fw-bold text-dark">🔍 Chi tiết ${pageName}</span>`;
+                    } else if (rawTitle === "delete" || rawTitle.includes("xóa")) {
+                        pageMode = "delete";
+                        h1.innerHTML = `<span class="fs-3 fw-bold text-danger">🗑️ Xác nhận xóa ${pageName}</span>`;
+                    }
+
+                    if (pageMode !== "index" && pageMode !== "other") {
+                        const headerBar = document.createElement("div");
+                        headerBar.className = "d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-3 border-bottom border-dark border-opacity-10";
+                        h1.parentNode?.insertBefore(headerBar, h1);
+                        headerBar.appendChild(h1);
+                        h1.classList.add("mb-0");
+
+                        const topBackBtn = document.createElement("a");
+                        topBackBtn.href = adminIndexUrl;
+                        topBackBtn.className = "btn btn-light btn-sm fw-semibold px-3 py-2 rounded-3 shadow-sm";
+                        topBackBtn.textContent = "← Quay lại danh sách";
+                        headerBar.appendChild(topBackBtn);
+                    }
+                }
+
+                mainCard.querySelectorAll("h3, h4").forEach(heading => {
+                    if (!(heading instanceof HTMLElement)) return;
+                    const txt = (heading.textContent || "").trim();
+                    if (/^(WebQLBH\.Models\.|SanPham|LoaiSP|NhomSP|DonViTinh|DonBH|CTBH|DonMH|CTMH|KhachHang|NhanVien|NhaCC|PhongBan|Quyen|PhanQuyen|Tinh|XaPhuong)$/i.test(txt)) {
+                        heading.remove();
+                    } else if (txt.toLowerCase().includes("are you sure you want to delete")) {
+                        heading.className = "alert alert-danger py-2 px-3 small fw-semibold rounded-3 mb-3";
+                        heading.textContent = "⚠️ Bạn có chắc chắn muốn xóa dữ liệu này không? Thao tác này không thể hoàn tác.";
+                    }
+                });
+
+                mainCard.querySelectorAll("a").forEach(a => {
+                    if (!(a instanceof HTMLAnchorElement)) return;
+                    if (a.classList.contains("btn")) return;
+                    const txt = (a.textContent || "").trim().toLowerCase();
+                    if (txt === "create new") {
+                        if (!canCreateCurrent) {
+                            a.remove();
+                            return;
+                        }
+                        a.className = "btn btn-mint-add btn-sm fw-semibold px-3 py-2 rounded-3 shadow-sm mb-2";
+                        a.textContent = "+ Thêm mới";
+                    } else if (txt === "back to list" || txt === "quay lại" || txt === "quay lại danh sách") {
+                        a.className = "btn btn-light btn-sm fw-semibold px-3 py-2 rounded-3 shadow-sm";
+                        a.textContent = "← Quay lại danh sách";
+                    }
+                });
+
+                if (pageMode === "create" || pageMode === "edit") {
+                    const narrowCol = mainCard.querySelector(".col-md-4");
+                    if (narrowCol instanceof HTMLElement) {
+                        narrowCol.classList.remove("col-md-4");
+                        narrowCol.classList.add("col-12");
+                    }
+
+                    const form = mainCard.querySelector("form");
+                    if (form instanceof HTMLFormElement) {
+                        form.classList.add("bg-white", "border", "rounded-4", "p-4", "mb-3", "shadow-sm");
+
+                        const fieldsGrid = document.createElement("div");
+                        fieldsGrid.className = "row g-3";
+
+                        const submitBtnEl = form.querySelector("input[type='submit'], button[type='submit']");
+                        const submitGroup = submitBtnEl ? submitBtnEl.closest(".form-group, .mb-3") : null;
+
+                        const groups = Array.from(form.querySelectorAll(".form-group, .mb-3"));
+
+                        groups.forEach(group => {
+                            if (!(group instanceof HTMLElement)) return;
+                            if (group === submitGroup) return;
+
+                            const label = group.querySelector("label");
+                            const control = group.querySelector("input, select, textarea");
+
+                            if (label && !control) {
+                                group.remove();
+                                return;
+                            }
+
+                            if (label instanceof HTMLElement) {
+                                label.className = "form-label fw-semibold text-dark small mb-1";
+                                label.textContent = toVietnameseLabel(label.textContent || "");
+                            }
+
+                            if (control instanceof HTMLElement) {
+                                if (control.tagName === "SELECT") {
+                                    control.classList.add("form-select", "rounded-3");
+                                } else {
+                                    control.classList.add("form-control", "rounded-3");
+                                }
+                            }
+
+                            const labelText = label instanceof HTMLElement ? (label.textContent || "") : "";
+                            const isWide = (control instanceof HTMLTextAreaElement) ||
+                                /chi tiết|địa chỉ|mô tả/i.test(labelText);
+
+                            const colWrapper = document.createElement("div");
+                            colWrapper.className = isWide ? "col-12" : "col-md-6";
+                            colWrapper.appendChild(group);
+                            fieldsGrid.appendChild(colWrapper);
+                        });
+
+                        if (fieldsGrid.children.length > 0) {
+                            form.insertBefore(fieldsGrid, submitGroup || form.firstChild);
+                        }
+
+                        if (submitGroup instanceof HTMLElement) {
+                            submitGroup.className = "d-flex flex-wrap align-items-center gap-2 pt-3 mt-3 border-top";
+                            const submitBtn = submitGroup.querySelector("input[type='submit'], button[type='submit']");
+                            if (submitBtn instanceof HTMLInputElement) {
+                                submitBtn.className = "btn btn-mint-add fw-semibold px-4 py-2 rounded-3 shadow-sm";
+                                submitBtn.value = pageMode === "create" ? "💾 Lưu thêm mới" : "💾 Lưu thay đổi";
+                            } else if (submitBtn instanceof HTMLButtonElement) {
+                                submitBtn.className = "btn btn-mint-add fw-semibold px-4 py-2 rounded-3 shadow-sm";
+                                submitBtn.textContent = pageMode === "create" ? "💾 Lưu thêm mới" : "💾 Lưu thay đổi";
+                            }
+
+                            const existingBack = Array.from(mainCard.querySelectorAll("a")).find(x =>
+                                (x.textContent || "").includes("Quay lại") && !x.closest(".border-bottom")
+                            );
+                            if (existingBack instanceof HTMLAnchorElement) {
+                                existingBack.className = "btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3";
+                                existingBack.textContent = "← Quay lại danh sách";
+                                submitGroup.appendChild(existingBack);
+                            } else {
+                                const bottomBack = document.createElement("a");
+                                bottomBack.href = adminIndexUrl;
+                                bottomBack.className = "btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3";
+                                bottomBack.textContent = "← Quay lại danh sách";
+                                submitGroup.appendChild(bottomBack);
+                            }
+                        }
+                    }
+                }
+
+                if (pageMode === "details" || pageMode === "delete") {
+                    const dlList = mainCard.querySelectorAll("dl.row");
+                    if (dlList.length > 0) {
+                        const tableWrap = document.createElement("div");
+                        tableWrap.className = "table-responsive bg-white border rounded-4 overflow-hidden mb-4 shadow-sm";
+
+                        const infoTable = document.createElement("table");
+                        infoTable.className = "table table-bordered align-middle mb-0";
+                        const tbody = document.createElement("tbody");
+
+                        dlList.forEach(dl => {
+                            const dts = dl.querySelectorAll("dt");
+                            const dds = dl.querySelectorAll("dd");
+                            for (let i = 0; i < dts.length; i++) {
+                                const tr = document.createElement("tr");
+                                const th = document.createElement("th");
+                                th.className = "bg-light text-secondary fw-semibold small px-4 py-3";
+                                th.style.width = "30%";
+                                th.textContent = toVietnameseLabel(dts[i].textContent || "");
+
+                                const td = document.createElement("td");
+                                td.className = "px-4 py-3 text-dark fw-medium";
+                                const rawVal = dds[i] ? dds[i].innerHTML.trim() : "";
+                                if (th.textContent === "Mật khẩu" && rawVal.includes("System.Byte")) {
+                                    td.innerHTML = '<span class="text-muted">•••••••• (Đã mã hóa)</span>';
+                                } else {
+                                    td.innerHTML = rawVal || '<span class="text-muted fst-italic">Trống</span>';
+                                }
+
+                                tr.appendChild(th);
+                                tr.appendChild(td);
+                                tbody.appendChild(tr);
+                            }
+                        });
+
+                        infoTable.appendChild(tbody);
+                        tableWrap.appendChild(infoTable);
+
+                        dlList[0].parentNode?.insertBefore(tableWrap, dlList[0]);
+                        dlList.forEach(dl => dl.remove());
+                    }
+
+                    const actionContainer = pageMode === "delete"
+                        ? mainCard.querySelector("form")
+                        : Array.from(mainCard.querySelectorAll("div")).find(d => d.querySelector("a") && (d.textContent || "").includes("|"));
+
+                    if (actionContainer instanceof HTMLElement) {
+                        actionContainer.classList.add("d-flex", "flex-wrap", "align-items-center", "gap-2", "pt-2");
+                        actionContainer.childNodes.forEach(node => {
+                            if (node.nodeType === Node.TEXT_NODE && node.textContent && node.textContent.includes("|")) {
+                                node.textContent = "";
+                            }
+                        });
+
+                        const delBtn = actionContainer.querySelector("input[type='submit'], button[type='submit']");
+                        if (delBtn instanceof HTMLInputElement) {
+                            delBtn.className = "btn btn-danger fw-semibold px-4 py-2 rounded-3 shadow-sm";
+                            delBtn.value = "🗑️ Xác nhận xóa";
+                        } else if (delBtn instanceof HTMLButtonElement) {
+                            delBtn.className = "btn btn-danger fw-semibold px-4 py-2 rounded-3 shadow-sm";
+                            delBtn.textContent = "🗑️ Xác nhận xóa";
+                        }
+
+                        actionContainer.querySelectorAll("a").forEach(link => {
+                            if (!(link instanceof HTMLAnchorElement)) return;
+                            const t = (link.textContent || "").trim().toLowerCase();
+                            if (t === "edit" || t === "sửa") {
+                                if (!canCreateCurrent) {
+                                    link.remove();
+                                    return;
+                                }
+                                link.className = "btn btn-warning fw-semibold px-4 py-2 rounded-3 text-dark shadow-sm";
+                                link.textContent = "✏️ Chỉnh sửa";
+                            } else if (t.includes("quay lại") || t === "back to list") {
+                                link.className = "btn btn-light fw-semibold px-3 py-2 rounded-3 shadow-sm";
+                                link.textContent = "← Quay lại danh sách";
+                            }
+                        });
+                    }
+                }
+
+                mainCard.querySelectorAll("table.table").forEach(table => {
+                    if (!(table instanceof HTMLTableElement)) return;
+
+                    if (!table.closest(".table-responsive")) {
+                        const wrapper = document.createElement("div");
+                        wrapper.className = "table-responsive bg-white rounded-4 border shadow-sm overflow-hidden mb-3";
+                        table.parentNode?.insertBefore(wrapper, table);
+                        wrapper.appendChild(table);
+                    }
+
+                    table.classList.add("table-hover", "align-middle", "mb-0");
+                    const thead = table.querySelector("thead");
+                    if (thead) {
+                        thead.classList.add("table-light", "text-secondary", "small", "text-uppercase");
+                    }
+
+                    const ths = thead ? Array.from(thead.querySelectorAll("th")) : [];
+                    const colHeaders = ths.map((th, idx) => {
+                        const rawTh = (th.textContent || "").trim();
+                        if (rawTh) {
+                            th.textContent = toVietnameseLabel(rawTh);
+                        } else if (idx === ths.length - 1) {
+                            th.textContent = "THAO TÁC";
+                            th.classList.add("text-end");
+                        }
+                        return (th.textContent || "").trim().toUpperCase();
+                    });
+
+                    table.querySelectorAll("tbody tr").forEach(tr => {
+                        const cells = Array.from(tr.querySelectorAll("td"));
+                        let rowMaNsp = "";
+
+                        cells.forEach((td, idx) => {
+                            const h = colHeaders[idx] || "";
+                            if (h.includes("MÃ NHÓM")) {
+                                rowMaNsp = (td.textContent || "").trim();
+                            }
+                        });
+
+                        cells.forEach((td, idx) => {
+                            if (idx === cells.length - 1) return;
+                            const h = colHeaders[idx] || "";
+                            const val = (td.textContent || "").trim();
+
+                            if (val === "TenNSP" && rowMaNsp && nhomSpMap[rowMaNsp]) {
+                                td.textContent = nhomSpMap[rowMaNsp];
+                                td.classList.add("text-secondary");
+                                return;
+                            }
+
+                            if ((h.startsWith("MÃ ") || h === "MÃ") && val && !td.querySelector(".badge") && val.length <= 15) {
+                                td.innerHTML = `<span class="badge bg-light text-dark border px-2 py-1 fw-semibold">${val}</span>`;
+                            }
+                            else if (h.startsWith("TÊN ") && td.children.length === 0 && val) {
+                                td.classList.add("fw-bold", "text-dark");
+                            }
+                        });
+
+                        const lastTd = cells[cells.length - 1];
+                        if (!lastTd) return;
+
+                        const links = Array.from(lastTd.querySelectorAll("a:not(.btn)"));
+                        if (links.length === 0) return;
+
+                        lastTd.classList.add("text-end", "text-nowrap");
+                        lastTd.childNodes.forEach(node => {
+                            if (node.nodeType === Node.TEXT_NODE && node.textContent && node.textContent.includes("|")) {
+                                node.textContent = "";
+                            }
+                        });
+
+                        const detailsLink = links.find(l => (l.textContent || "").trim().toLowerCase() === "details");
+                        const editLink = links.find(l => (l.textContent || "").trim().toLowerCase() === "edit");
+                        const deleteLink = links.find(l => (l.textContent || "").trim().toLowerCase() === "delete");
+
+                        if (detailsLink) {
+                            detailsLink.className = "btn btn-outline-info btn-sm rounded-pill px-3 me-1";
+                            detailsLink.textContent = "Chi tiết";
+                            lastTd.appendChild(detailsLink);
+                        }
+
+                        if (editLink) {
+                            if (!canCreateCurrent) {
+                                editLink.remove();
+                            } else {
+                                editLink.className = "btn btn-outline-warning btn-sm rounded-pill px-3 me-1";
+                                editLink.textContent = "Sửa";
+                                lastTd.appendChild(editLink);
+                            }
+                        }
+
+                        if (deleteLink) {
+                            if (!canDeleteCurrent && !isNhanVienPage) {
+                                deleteLink.remove();
+                            } else {
+                                deleteLink.className = "btn btn-outline-danger btn-sm rounded-pill px-3";
+                                deleteLink.textContent = "Xóa";
+                                lastTd.appendChild(deleteLink);
+                            }
+                        }
+                    });
+                });
+
+                mainCard.querySelectorAll("hr").forEach(hr => hr.remove());
+            });
+        </script>
+    }
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,204 @@
+@using WebQLBH.Models
+@model IEnumerable<WebQLBH.Models.SanPham>
+
+@{
+    ViewData["Title"] = "Quản lý Sản phẩm";
+    bool canCreateEdit = ViewBag.CanCreateEdit ?? PermissionHelper.CanCreateOrEdit(Context.Session, "SanPham");
+    bool isAdmin = ViewBag.IsAdmin ?? PermissionHelper.IsAdminKyThuat(Context.Session);
+    bool canRequestDelete = ViewBag.CanRequestDelete ?? PermissionHelper.CanRequestDeleteCatalog(Context.Session, "SanPham");
+    var pendingMap = ViewBag.PendingMap as Dictionary<string, CatalogDeleteRequest> ?? new Dictionary<string, CatalogDeleteRequest>();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h3 class="fw-bold text-dark mb-1">Quản lý Sản phẩm</h3>
+        <p class="text-muted small mb-0">Tổng cộng <strong class="text-dark">@Model.Count()</strong> mặt hàng đang kinh doanh trong hệ thống</p>
+    </div>
+
+    <div class="d-flex gap-2">
+        <input type="text" id="searchSanPham" class="form-control form-control-sm rounded-3"
+               placeholder="🔍 Lọc nhanh tên sản phẩm..." style="width: 230px;" />
+        @if (canCreateEdit)
+        {
+            <a asp-action="Create" class="btn btn-mint-add btn-sm fw-semibold px-3 rounded-3 d-flex align-items-center">
+                + Thêm sản phẩm
+            </a>
+        }
+    </div>
+</div>
+
+@if (TempData["ErrorMsg"] != null)
+{
+    <div class="alert alert-danger py-2 small">@TempData["ErrorMsg"]</div>
+}
+
+<div class="table-responsive">
+    <table class="table table-hover align-middle mb-0" id="tableSanPham">
+        <thead class="table-light text-secondary small text-uppercase">
+            <tr>
+                <th style="width: 70px;">Ảnh</th>
+                <th>Sản phẩm</th>
+                <th>Đơn giá</th>
+                <th>Loại và đơn vị tính</th>
+                <th>Mô tả tóm tắt</th>
+                <th class="text-end" style="width: 230px;">Thao tác</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model)
+            {
+                var cleanId = item.MaSP.Trim();
+                pendingMap.TryGetValue(cleanId, out var pendingReq);
+
+                <tr class="@(pendingReq != null ? "table-warning" : "")">
+                    <td>
+                        <img src="~/images/@item.AnhSP"
+                             onerror="if (event?.target instanceof HTMLImageElement) { event.target.onerror = null; event.target.src = 'https://placehold.co/60x60/f1f5f9/64748b?text=SP'; }"
+                             alt="@item.TenSP"
+                             class="rounded-3 border bg-white"
+                             style="width: 54px; height: 54px; object-fit: cover;" />
+                    </td>
+                    <td>
+                        <div class="fw-bold text-dark">@item.TenSP</div>
+                        <span class="badge bg-light text-secondary border">Mã: @cleanId</span>
+                        @if (pendingReq != null)
+                        {
+                            <div class="mt-1">
+                                <span class="badge bg-warning text-dark rounded-pill">⏳ Chờ Admin duyệt xóa</span>
+                                <div class="small text-dark mt-1"><strong>Lý do:</strong> @pendingReq.LyDo</div>
+                                <div class="text-muted" style="font-size: 0.74rem;">Bởi: @pendingReq.NguoiYeuCau</div>
+                            </div>
+                        }
+                    </td>
+                    <td class="fw-bold text-danger text-nowrap">
+                        @string.Format("{0:N0}đ", item.DonGia)
+                    </td>
+                    <td>
+                        <div class="small fw-semibold text-dark">@(item.LoaiSP?.TenLSP ?? $"Loại #{item.MaLSP}")</div>
+                        <div class="small text-muted">ĐVT: @(item.DonViTinh?.TenDVT ?? $"#{item.MaDVT}")</div>
+                    </td>
+                    <td class="small text-muted" style="max-width: 240px;">
+                        @item.MoTaTT
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a asp-action="Details" asp-route-id="@cleanId" class="btn btn-outline-info btn-sm rounded-pill px-3 me-1" title="Xem chi tiết">
+                            Chi tiết
+                        </a>
+
+                        @if (canCreateEdit && pendingReq == null)
+                        {
+                            <a asp-action="Edit" asp-route-id="@cleanId" class="btn btn-outline-warning btn-sm rounded-pill px-3 me-1" title="Chỉnh sửa">
+                                Sửa
+                            </a>
+                        }
+
+                        @if (isAdmin)
+                        {
+                            if (pendingReq != null)
+                            {
+                                <form asp-action="ApproveDelete" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="maSP" value="@cleanId" />
+                                    <button type="submit" class="btn btn-success btn-sm rounded-pill px-3 fw-semibold me-1"
+                                            onclick="return confirm('Xác nhận DUYỆT XÓA sản phẩm @cleanId khỏi website?');">
+                                        ✅ Duyệt xóa
+                                    </button>
+                                </form>
+                                <form asp-action="RejectDelete" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="maSP" value="@cleanId" />
+                                    <button type="submit" class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-semibold">
+                                        ❌ Từ chối
+                                    </button>
+                                </form>
+                            }
+                            else
+                            {
+                                <a asp-action="Delete" asp-route-id="@cleanId" class="btn btn-outline-danger btn-sm rounded-pill px-3" title="Xóa">
+                                    Xóa
+                                </a>
+                            }
+                        }
+                        else if (canRequestDelete)
+                        {
+                            if (pendingReq != null)
+                            {
+                                <button type="button" disabled class="btn btn-warning btn-sm rounded-pill px-3 fw-semibold opacity-75">
+                                    ⏳ Chờ duyệt xóa
+                                </button>
+                            }
+                            else
+                            {
+                                <button type="button"
+                                        class="btn btn-outline-danger btn-sm rounded-pill px-3 js-request-delete-sp"
+                                        data-masp="@cleanId"
+                                        data-tensp="@item.TenSP">
+                                    Xóa
+                                </button>
+                            }
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+<!-- Modal gửi yêu cầu xóa sản phẩm chờ Admin duyệt -->
+<div class="modal fade" id="requestDeleteSpModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow overflow-hidden">
+            <form asp-action="RequestDelete" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="maSP" id="reqDeleteMaSP" />
+                <div class="modal-header bg-warning bg-opacity-25 border-0 px-4 py-3">
+                    <h5 class="modal-title fw-bold text-dark">📩 Gửi yêu cầu xóa sản phẩm</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <p class="small text-dark mb-2">
+                        Sản phẩm <strong id="reqDeleteSpLabel" class="text-danger"></strong> sẽ được gửi yêu cầu lên <strong>Admin</strong> duyệt trước khi xóa hẳn khỏi website.
+                    </p>
+                    <label class="form-label small fw-bold text-dark">Lý do yêu cầu xóa <span class="text-danger">*</span></label>
+                    <textarea name="lyDo" class="form-control rounded-3" rows="3" required
+                              placeholder="Ví dụ: Ngừng kinh doanh mẫu này, nhập trùng sản phẩm..."></textarea>
+                </div>
+                <div class="modal-footer border-0 bg-light px-4 py-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-danger btn-sm rounded-pill px-4 fw-bold">Gửi Admin duyệt</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const searchInputSP = document.getElementById('searchSanPham');
+        if (searchInputSP) {
+            searchInputSP.addEventListener('keyup', function (e) {
+                const target = e.target;
+                const keyword = (target && 'value' in target ? String(target.value) : '').toLowerCase();
+                document.querySelectorAll('#tableSanPham tbody tr').forEach(row => {
+                    const text = (row.textContent || '').toLowerCase();
+                    row.setAttribute('style', text.includes(keyword) ? '' : 'display: none;');
+                });
+            });
+        }
+
+        document.querySelectorAll('.js-request-delete-sp').forEach(btn => {
+            btn.addEventListener('click', function () {
+                const ma = btn.getAttribute('data-masp') || '';
+                const ten = btn.getAttribute('data-tensp') || '';
+                const input = document.getElementById('reqDeleteMaSP');
+                const lbl = document.getElementById('reqDeleteSpLabel');
+                if (input instanceof HTMLInputElement) input.value = ma;
+                if (lbl) lbl.textContent = `${ten} (${ma})`;
+
+                const modalEl = document.getElementById('requestDeleteSpModal');
+                const bs = Reflect.get(window, 'bootstrap');
+                if (modalEl && bs) bs.Modal.getOrCreateInstance(modalEl).show();
+            });
+        });
+    </script>
+}

@@ -1,0 +1,186 @@
+﻿@{
+    ViewData["Title"] = "Tài khoản";
+    bool isRegisterTab = (ViewBag.ActiveTab as string) == "register";
+    var returnUrl = ViewBag.ReturnUrl as string;
+}
+
+<div class="row justify-content-center py-4">
+    <div class="col-md-6 col-lg-5">
+        <div class="card border-0 shadow rounded-4 overflow-hidden">
+            <!-- Phần đầu khung Tài khoản màu #FED5FF -->
+            <div class="py-3 px-4 text-center" style="background-color: #FED5FF;">
+                <h4 class="fw-bolder text-dark mb-0">Tài Khoản</h4>
+            </div>
+
+            <!-- Khung Đăng nhập / Đăng ký màu #BDCFFF -->
+            <div class="card-body p-4" style="background-color: #BDCFFF;">
+                @if (ViewBag.Info != null)
+                {
+                    <div class="alert alert-light border small fw-semibold text-dark rounded-3 mb-3">
+                        ℹ️ @ViewBag.Info
+                    </div>
+                }
+
+                <!-- Thanh chuyển 2 cục Tab Đăng nhập / Đăng ký màu #FCF5BF -->
+                <div class="bg-white bg-opacity-75 p-1 rounded-3 d-flex gap-1 mb-4 shadow-sm">
+                    <button type="button" id="tabLoginBtn"
+                            class="btn flex-grow-1 fw-bold rounded-3 @(!isRegisterTab ? "text-dark shadow-sm border" : "text-secondary")"
+                            style="@(!isRegisterTab ? "background-color: #FCF5BF;" : "background-color: transparent;")">
+                        Đăng nhập
+                    </button>
+                    <button type="button" id="tabRegisterBtn"
+                            class="btn flex-grow-1 fw-bold rounded-3 @(isRegisterTab ? "text-dark shadow-sm border" : "text-secondary")"
+                            style="@(isRegisterTab ? "background-color: #FCF5BF;" : "background-color: transparent;")">
+                        Đăng ký
+                    </button>
+                </div>
+
+                <!-- FORM ĐĂNG NHẬP -->
+                <div id="loginPane" class="@(isRegisterTab ? "d-none" : "")">
+                    @if (ViewBag.Error != null)
+                    {
+                        <div class="alert alert-danger py-2 small fw-semibold rounded-3">@ViewBag.Error</div>
+                    }
+
+                    <form asp-controller="Account" asp-action="Login" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold text-dark small">Tên đăng nhập <span class="text-danger">*</span></label>
+                            <input type="text" name="tenDN" class="form-control bg-white border-0 py-2 rounded-3 shadow-sm"
+                                   placeholder="Nhập tên đăng nhập" required />
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold text-dark small">Mật khẩu <span class="text-danger">*</span></label>
+                            <div class="input-group shadow-sm rounded-3 overflow-hidden">
+                                <input type="password" name="matKhau" id="loginPasswordInput"
+                                       class="form-control bg-white border-0 py-2"
+                                       placeholder="Nhập mật khẩu" required />
+                                <button type="button" class="btn bg-white border-0 text-secondary js-toggle-pass"
+                                        data-target="loginPasswordInput" title="Hiện/ẩn mật khẩu">
+                                    👁️
+                                </button>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-lg w-100 fw-bold text-dark rounded-3 shadow-sm border" style="background-color: #FED5FF;">
+                            Đăng nhập
+                        </button>
+                    </form>
+                </div>
+
+                <!-- FORM ĐĂNG KÝ (Có đầy đủ nút con mắt hiện/ẩn mật khẩu) -->
+                <div id="registerPane" class="@(!isRegisterTab ? "d-none" : "")">
+                    @if (ViewBag.RegisterError != null)
+                    {
+                        <div class="alert alert-danger py-2 small fw-semibold rounded-3">@ViewBag.RegisterError</div>
+                    }
+
+                    <form asp-controller="Account" asp-action="Register" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold text-dark small">Họ và tên <span class="text-danger">*</span></label>
+                            <input type="text" name="hoTen" value="@ViewBag.RegHoTen" class="form-control bg-white border-0 py-2 rounded-3 shadow-sm"
+                                   placeholder="Ví dụ: Nguyễn Văn A" required />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold text-dark small">Số điện thoại <span class="text-danger">*</span></label>
+                            <input type="tel" name="dienThoai" value="@ViewBag.RegDienThoai" class="form-control bg-white border-0 py-2 rounded-3 shadow-sm"
+                                   placeholder="0905xxxxxx" required />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold text-dark small">Địa chỉ giao hàng</label>
+                            <input type="text" name="diaChi" value="@ViewBag.RegDiaChi" class="form-control bg-white border-0 py-2 rounded-3 shadow-sm"
+                                   placeholder="Số nhà, tên đường..." />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold text-dark small">Tên đăng nhập <span class="text-danger">*</span></label>
+                            <input type="text" name="tenDN" value="@ViewBag.RegTenDN" class="form-control bg-white border-0 py-2 rounded-3 shadow-sm"
+                                   placeholder="Tối thiểu 3 ký tự" minlength="3" required />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold text-dark small">Mật khẩu <span class="text-danger">*</span></label>
+                            <div class="input-group shadow-sm rounded-3 overflow-hidden">
+                                <input type="password" name="matKhau" id="regPasswordInput"
+                                       class="form-control bg-white border-0 py-2"
+                                       placeholder="Tối thiểu 4 ký tự" minlength="4" required />
+                                <button type="button" class="btn bg-white border-0 text-secondary js-toggle-pass"
+                                        data-target="regPasswordInput" title="Hiện/ẩn mật khẩu">
+                                    👁️
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold text-dark small">Xác nhận mật khẩu <span class="text-danger">*</span></label>
+                            <div class="input-group shadow-sm rounded-3 overflow-hidden">
+                                <input type="password" name="xacNhanMatKhau" id="regConfirmPasswordInput"
+                                       class="form-control bg-white border-0 py-2"
+                                       placeholder="Nhập lại mật khẩu" minlength="4" required />
+                                <button type="button" class="btn bg-white border-0 text-secondary js-toggle-pass"
+                                        data-target="regConfirmPasswordInput" title="Hiện/ẩn mật khẩu">
+                                    👁️
+                                </button>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-lg w-100 fw-bold text-dark rounded-3 shadow-sm border" style="background-color: #FED5FF;">
+                            Tạo tài khoản &amp; Mua sắm
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const tabLoginBtn = document.getElementById('tabLoginBtn');
+        const tabRegisterBtn = document.getElementById('tabRegisterBtn');
+        const loginPane = document.getElementById('loginPane');
+        const registerPane = document.getElementById('registerPane');
+
+        if (tabLoginBtn instanceof HTMLButtonElement && tabRegisterBtn instanceof HTMLButtonElement && loginPane && registerPane) {
+            tabLoginBtn.addEventListener('click', function () {
+                loginPane.classList.remove('d-none');
+                registerPane.classList.add('d-none');
+                tabLoginBtn.style.backgroundColor = '#FCF5BF';
+                tabLoginBtn.classList.add('text-dark', 'shadow-sm', 'border');
+                tabLoginBtn.classList.remove('text-secondary');
+                tabRegisterBtn.style.backgroundColor = 'transparent';
+                tabRegisterBtn.classList.remove('text-dark', 'shadow-sm', 'border');
+                tabRegisterBtn.classList.add('text-secondary');
+            });
+
+            tabRegisterBtn.addEventListener('click', function () {
+                registerPane.classList.remove('d-none');
+                loginPane.classList.add('d-none');
+                tabRegisterBtn.style.backgroundColor = '#FCF5BF';
+                tabRegisterBtn.classList.add('text-dark', 'shadow-sm', 'border');
+                tabRegisterBtn.classList.remove('text-secondary');
+                tabLoginBtn.style.backgroundColor = 'transparent';
+                tabLoginBtn.classList.remove('text-dark', 'shadow-sm', 'border');
+                tabLoginBtn.classList.add('text-secondary');
+            });
+        }
+
+        document.querySelectorAll('.js-toggle-pass').forEach(btn => {
+            btn.addEventListener('click', function () {
+                const targetId = btn.getAttribute('data-target') || '';
+                const input = document.getElementById(targetId);
+                if (input instanceof HTMLInputElement) {
+                    input.type = input.type === 'password' ? 'text' : 'password';
+                }
+            });
+        });
+    </script>
+}

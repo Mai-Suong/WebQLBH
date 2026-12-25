@@ -1,0 +1,109 @@
+@using WebQLBH.Models
+@model IEnumerable<WebQLBH.Models.NhanVien>
+@{
+    ViewData["Title"] = "Quản lý Nhân viên";
+    bool isAdmin = PermissionHelper.IsAdminKyThuat(Context.Session);
+    bool canCreateEdit = PermissionHelper.CanCreateOrEdit(Context.Session, "NhanVien");
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h3 class="fw-bold text-dark mb-1">Quản lý Nhân viên</h3>
+        <p class="text-muted small mb-0">Tổng cộng <strong class="text-dark">@Model.Count()</strong> nhân sự trong hệ thống</p>
+    </div>
+
+    <div class="d-flex gap-2">
+        <input type="text" id="searchNhanVien" class="form-control form-control-sm rounded-3"
+               placeholder="🔍 Tìm tên, SĐT, phòng ban..." style="width: 230px;" />
+        @if (canCreateEdit)
+        {
+            <a asp-action="Create" class="btn btn-mint-add btn-sm fw-semibold px-3 rounded-3 d-flex align-items-center">
+                + Thêm nhân viên
+            </a>
+        }
+    </div>
+</div>
+
+@if (TempData["ErrorMsg"] != null)
+{
+    <div class="alert alert-danger py-2 small">@TempData["ErrorMsg"]</div>
+}
+
+<div class="table-responsive">
+    <table class="table table-hover align-middle mb-0" id="tableNhanVien">
+        <thead class="table-light text-secondary small text-uppercase">
+            <tr>
+                <th style="width: 65px;">Ảnh</th>
+                <th>Họ và tên</th>
+                <th>Liên hệ</th>
+                <th>Phòng ban</th>
+                @if (isAdmin)
+                {
+                    <th>Tài khoản</th>
+                    <th>Mật khẩu</th>
+                }
+                <th class="text-end" style="width: 210px;">Thao tác</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model)
+            {
+                var fullName = $"{item.HoNV} {item.TenNV}".Trim();
+                <tr>
+                    <td>
+                        <img src="~/images/@item.AnhNV"
+                             onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=@Uri.EscapeDataString(string.IsNullOrEmpty(fullName) ? "NV" : fullName)&background=0b2239&color=fff&size=80';"
+                             alt="@item.TenNV"
+                             class="rounded-circle border"
+                             style="width: 44px; height: 44px; object-fit: cover;" />
+                    </td>
+                    <td>
+                        <div class="fw-bold text-dark">@fullName</div>
+                        <span class="badge bg-light text-secondary border">Mã NV: @item.MaNV</span>
+                    </td>
+                    <td>
+                        <div class="small fw-semibold text-dark">📞 @item.DienThoai</div>
+                        <div class="small text-muted">✉️ @item.Email</div>
+                    </td>
+                    <td>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">
+                            @(item.PhongBan?.TenPB ?? $"Mã PB: {item.MaPB}")
+                        </span>
+                    </td>
+                    @if (isAdmin)
+                    {
+                        <td><span class="badge bg-dark">@item.TenDN</span></td>
+                        <td class="text-muted">••••••</td>
+                    }
+                    <td class="text-end text-nowrap">
+                        <a asp-action="Details" asp-route-id="@item.MaNV" class="btn btn-outline-info btn-sm rounded-pill px-3 me-1">Chi tiết</a>
+                        @if (canCreateEdit)
+                        {
+                            <a asp-action="Edit" asp-route-id="@item.MaNV" class="btn btn-outline-warning btn-sm rounded-pill px-3 me-1">Sửa</a>
+                        }
+                        @if (isAdmin)
+                        {
+                            <a asp-action="Delete" asp-route-id="@item.MaNV" class="btn btn-outline-danger btn-sm rounded-pill px-3">Xóa</a>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@section Scripts {
+    <script>
+        const searchInput = document.getElementById('searchNhanVien');
+        if (searchInput) {
+            searchInput.addEventListener('keyup', function (e) {
+                const target = e.target;
+                const kw = (target && 'value' in target ? String(target.value) : '').toLowerCase();
+                document.querySelectorAll('#tableNhanVien tbody tr').forEach(r => {
+                    const text = (r.textContent || '').toLowerCase();
+                    r.setAttribute('style', text.includes(kw) ? '' : 'display: none;');
+                });
+            });
+        }
+    </script>
+}

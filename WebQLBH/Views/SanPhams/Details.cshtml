@@ -1,0 +1,243 @@
+@using WebQLBH.Models
+@model WebQLBH.Models.SanPham
+
+@{
+    ViewData["Title"] = Model.TenSP;
+    var cleanMaSP = Model.MaSP.Trim();
+    bool isStaff = PermissionHelper.IsStaff(Context.Session);
+}
+
+<style>
+    .btn-mint-action {
+        background-color: #D0F4E0 !important;
+        color: #111827 !important;
+        border: 1.5px solid #96ddb7 !important;
+        transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+    }
+
+        .btn-mint-action:hover:not(:disabled) {
+            background-color: #b7ebd0 !important;
+            color: #000000 !important;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 18px rgba(17, 24, 39, 0.12) !important;
+        }
+
+    .btn-continue-shopping {
+        background-color: #FFFFFF !important;
+        color: #111827 !important;
+        border: 1px solid #111827 !important;
+        transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease !important;
+    }
+
+        .btn-continue-shopping:hover {
+            background-color: #FFF2F7 !important;
+            color: #111827 !important;
+            transform: translateY(-3px);
+            box-shadow: 0 8px 18px rgba(17, 24, 39, 0.16) !important;
+        }
+
+    .spec-rounded-box {
+        border-radius: 16px;
+        overflow: hidden;
+        border: 1px solid rgba(17, 24, 39, 0.12);
+        background-color: #ffffff;
+    }
+
+        .spec-rounded-box table {
+            margin-bottom: 0;
+        }
+
+        .spec-rounded-box tr:last-child th,
+        .spec-rounded-box tr:last-child td {
+            border-bottom: none;
+        }
+</style>
+
+@if (TempData["AddCartSuccess"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show rounded-4 shadow-sm fw-semibold small mb-3" role="alert">
+        ✅ @TempData["AddCartSuccess"]
+        <a asp-controller="Home" asp-action="Cart" class="alert-link ms-2">Xem giỏ hàng →</a>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (TempData["AddCartError"] != null)
+{
+    <div class="alert alert-warning alert-dismissible fade show rounded-4 shadow-sm fw-semibold small mb-3" role="alert">
+        ⚠️ @TempData["AddCartError"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<!-- Khối chi tiết chính nền màu #FFD7EC -->
+<div class="rounded-4 p-4 mb-4 shadow-sm" style="background-color: #FFD7EC;">
+    <div class="row g-4">
+        <!-- Cột trái: Ảnh sản phẩm & 3 ô cam kết màu #BDCFFF -->
+        <div class="col-lg-5">
+            <div class="bg-white rounded-4 p-4 text-center shadow-sm border position-relative mb-3">
+                <span class="badge bg-warning text-dark fw-bold px-3 py-2 rounded-pill position-absolute top-0 start-0 m-3 shadow-sm">
+                    🔥 Bán chạy
+                </span>
+                <img src="~/images/@Model.AnhSP"
+                     onerror="if (event?.target instanceof HTMLImageElement) { event.target.onerror = null; event.target.src = 'https://placehold.co/380x320/f8f9fa/495057?text=SieuThiMiNi'; }"
+                     alt="@Model.TenSP"
+                     class="img-fluid rounded-3 my-3"
+                     style="max-height: 290px; object-fit: contain;" />
+            </div>
+
+            <!-- 3 ô cam kết nền màu #BDCFFF -->
+            <div class="row g-2 text-center">
+                <div class="col-4">
+                    <div class="rounded-4 p-2 py-3 h-100 shadow-sm border border-white" style="background-color: #BDCFFF;">
+                        <div class="fs-5 mb-1">🛡️</div>
+                        <div class="fw-bold text-dark small">Chính hãng</div>
+                        <div class="text-dark opacity-75" style="font-size: 0.72rem;">Nguồn gốc rõ ràng</div>
+                    </div>
+                </div>
+                <div class="col-4">
+                    <div class="rounded-4 p-2 py-3 h-100 shadow-sm border border-white" style="background-color: #BDCFFF;">
+                        <div class="fs-5 mb-1">🚚</div>
+                        <div class="fw-bold text-dark small">Giao nhanh 2H</div>
+                        <div class="text-dark opacity-75" style="font-size: 0.72rem;">Tận nơi toàn quốc</div>
+                    </div>
+                </div>
+                <div class="col-4">
+                    <div class="rounded-4 p-2 py-3 h-100 shadow-sm border border-white" style="background-color: #BDCFFF;">
+                        <div class="fs-5 mb-1">🔄</div>
+                        <div class="fw-bold text-dark small">Đổi trả 30 ngày</div>
+                        <div class="text-dark opacity-75" style="font-size: 0.72rem;">Hoàn tiền nhanh</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cột phải: Giá bán, Đặc điểm & Nút Thêm vào giỏ / Mua ngay màu #D0F4E0 -->
+        <div class="col-lg-7">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                @if (Model.LoaiSP != null)
+                {
+                    <span class="badge rounded-pill px-3 py-2 text-dark fw-semibold shadow-sm" style="background-color: #BDCFFF;">
+                        @Model.LoaiSP.TenLSP
+                    </span>
+                }
+                <span class="text-dark opacity-75 small">Mã sản phẩm: <strong>@cleanMaSP</strong></span>
+            </div>
+
+            <h2 class="fw-bolder text-dark mb-3">@Model.TenSP</h2>
+
+            <!-- Khung giá ưu đãi -->
+            <div class="rounded-4 p-3 mb-3 border shadow-sm" style="background-color: #FCF5BF;">
+                <div class="small text-dark opacity-75 mb-1">Giá bán ưu đãi tại SieuThiMiNi:</div>
+                <div class="d-flex align-items-baseline gap-2">
+                    <span class="fs-2 fw-bolder text-danger">@Model.DonGia.ToString("N0")đ</span>
+                    <span class="badge bg-white text-dark border">/ @(Model.DonViTinh?.TenDVT ?? "Chiếc")</span>
+                </div>
+            </div>
+
+            <!-- Đặc điểm nổi bật -->
+            <div class="bg-white bg-opacity-75 rounded-4 p-3 mb-4 border">
+                <div class="fw-bold text-dark small mb-1">✨ Đặc điểm nổi bật</div>
+                <div class="text-dark small mb-0">@(string.IsNullOrWhiteSpace(Model.MoTaTT) ? "Sản phẩm chính hãng chất lượng cao" : Model.MoTaTT)</div>
+            </div>
+
+            <!-- Form thêm vào giỏ / Mua ngay -->
+            <form asp-controller="Home" asp-action="AddToCart" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="maSP" value="@cleanMaSP" />
+
+                <div class="d-flex align-items-center gap-3 mb-4">
+                    <label for="soLuongInput" class="fw-semibold text-dark small mb-0">Số lượng:</label>
+                    <input type="number" id="soLuongInput" name="soLuong" value="1" min="1" max="99"
+                           class="form-control text-center fw-bold bg-white rounded-3 shadow-sm" style="width: 90px;" />
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-sm-6">
+                        <button type="submit" name="muaNgay" value="false"
+                                class="btn btn-lg w-100 fw-bolder rounded-3 shadow-sm btn-mint-action d-inline-flex align-items-center justify-content-center gap-2 py-3">
+                            <svg width="22" height="22" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                <path d="M4 10H13L21 40H52L58 18H16" stroke="#F02291" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+                                <path d="M18 25H55M20 32.5H53M27 18V40M37 18V40M47 18V40" stroke="#F02291" stroke-width="3" stroke-linecap="round" />
+                                <path d="M21 40L17 47C16.2 48.5 17.3 50 19 50H53" stroke="#F02291" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+                                <circle cx="23" cy="56" r="4.5" fill="#FFFFFF" stroke="#F02291" stroke-width="4" />
+                                <circle cx="49" cy="56" r="4.5" fill="#FFFFFF" stroke="#F02291" stroke-width="4" />
+                            </svg>
+                            <span>THÊM VÀO GIỎ HÀNG</span>
+                        </button>
+                    </div>
+                    <div class="col-sm-6">
+                        @if (isStaff)
+                        {
+                            <button type="button" disabled
+                                    title="Tài khoản nhân viên chỉ được phép thêm vào giỏ hàng, không thể đặt mua trực tiếp"
+                                    class="btn btn-lg btn-secondary w-100 fw-bolder rounded-3 shadow-sm py-3 opacity-75">
+                                🔒 MUA NGAY (Chỉ Khách hàng)
+                            </button>
+                        }
+                        else
+                        {
+                            <button type="submit" name="muaNgay" value="true"
+                                    class="btn btn-lg w-100 fw-bolder rounded-3 shadow-sm btn-mint-action py-3">
+                                MUA NGAY
+                            </button>
+                        }
+                    </div>
+                </div>
+            </form>
+
+            <a asp-controller="Home" asp-action="Index"
+               class="btn btn-sm rounded-pill px-3 py-2 fw-semibold shadow-sm btn-continue-shopping">
+                ← Tiếp tục xem hàng
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Khối Thông tin chi tiết sản phẩm nền #FFD7EC & bảng thông số bo góc đẹp -->
+<div class="rounded-4 p-4 shadow-sm" style="background-color: #FFD7EC;">
+    <h5 class="fw-bolder text-dark mb-3 pb-2 border-bottom border-dark border-opacity-10">
+        📄 Thông tin chi tiết sản phẩm
+    </h5>
+
+    <div class="row g-4 align-items-start">
+        <div class="col-lg-7">
+            <div class="bg-white bg-opacity-75 rounded-4 p-3 text-dark">
+                @if (!string.IsNullOrWhiteSpace(Model.ThongTinCT))
+                {
+                    @Html.Raw(Model.ThongTinCT)
+                }
+                else
+                {
+                    <p class="mb-0 text-muted">Đang cập nhật thông tin chi tiết cho sản phẩm này.</p>
+                }
+            </div>
+        </div>
+
+        <!-- Bảng thông số kỹ thuật bo góc mềm mại -->
+        <div class="col-lg-5">
+            <div class="spec-rounded-box shadow-sm">
+                <table class="table table-sm align-middle">
+                    <tbody>
+                        <tr>
+                            <th class="bg-light text-dark fw-semibold px-3 py-2" style="width: 36%;">Tên sản phẩm</th>
+                            <td class="px-3 py-2 text-dark">@Model.TenSP</td>
+                        </tr>
+                        <tr>
+                            <th class="bg-light text-dark fw-semibold px-3 py-2">Loại hàng</th>
+                            <td class="px-3 py-2 text-dark">@(Model.LoaiSP?.TenLSP ?? "Chưa phân loại")</td>
+                        </tr>
+                        <tr>
+                            <th class="bg-light text-dark fw-semibold px-3 py-2">Đơn vị tính</th>
+                            <td class="px-3 py-2 text-dark">@(Model.DonViTinh?.TenDVT ?? "Chiếc")</td>
+                        </tr>
+                        <tr>
+                            <th class="bg-light text-dark fw-semibold px-3 py-2">Quy cách</th>
+                            <td class="px-3 py-2 text-dark">@(string.IsNullOrWhiteSpace(Model.MoTaTT) ? "Tiêu chuẩn" : Model.MoTaTT)</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

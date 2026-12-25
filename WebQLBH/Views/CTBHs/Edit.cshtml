@@ -1,0 +1,51 @@
+﻿@model WebQLBH.Models.CTBH
+
+@{
+    ViewData["Title"] = "Edit";
+}
+
+<h1>Edit</h1>
+
+<h4>CTBH</h4>
+<hr />
+<div class="row">
+    <div class="col-md-4">
+        <form asp-action="Edit">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            <input type="hidden" asp-for="MaDBH" />
+            <input type="hidden" asp-for="MaSP" />
+
+            <div class="form-group">
+                <label class="control-label">Mã đơn bán hàng</label>
+                <input value="@Model.MaDBH" class="form-control" disabled />
+            </div>
+            <div class="form-group">
+                <label asp-for="MaSP" class="control-label">Sản phẩm</label>
+                <select asp-for="MaSP" class="form-control" asp-items="ViewBag.MaSP" disabled></select>
+            </div>
+            <div class="form-group">
+                <label asp-for="SLB" class="control-label"></label>
+                <input asp-for="SLB" class="form-control" />
+                <span asp-validation-for="SLB" class="text-danger"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="DGB" class="control-label"></label>
+                <input asp-for="DGB" class="form-control" />
+                <span asp-validation-for="DGB" class="text-danger"></span>
+            </div>
+            <div class="form-group mt-3">
+                <input type="submit" value="Save" class="btn btn-primary" />
+            </div>
+        </form>
+    </div>
+</div>
+
+<div>
+    <a asp-action="Index">Back to List</a>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

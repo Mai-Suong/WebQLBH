@@ -1,0 +1,38 @@
+﻿@model IEnumerable<WebQLBH.Models.CTBH>
+
+@{
+    ViewData["Title"] = "Index";
+}
+
+<h1>Index</h1>
+
+<p>
+    <a asp-action="Create">Create New</a>
+</p>
+<table class="table">
+    <thead>
+        <tr>
+            <th>Mã đơn bán hàng</th>
+            <th>Sản phẩm</th>
+            <th>@Html.DisplayNameFor(model => model.SLB)</th>
+            <th>@Html.DisplayNameFor(model => model.DGB)</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Model)
+        {
+            <tr>
+                <td>@Html.DisplayFor(modelItem => item.MaDBH)</td>
+                <td>@Html.DisplayFor(modelItem => item.SanPham.TenSP)</td>
+                <td>@Html.DisplayFor(modelItem => item.SLB)</td>
+                <td>@Html.DisplayFor(modelItem => item.DGB)</td>
+                <td>
+                    <a asp-action="Edit" asp-route-maDBH="@item.MaDBH.Trim()" asp-route-maSP="@item.MaSP.Trim()">Edit</a> |
+                    <a asp-action="Details" asp-route-maDBH="@item.MaDBH.Trim()" asp-route-maSP="@item.MaSP.Trim()">Details</a> |
+                    <a asp-action="Delete" asp-route-maDBH="@item.MaDBH.Trim()" asp-route-maSP="@item.MaSP.Trim()">Delete</a>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>

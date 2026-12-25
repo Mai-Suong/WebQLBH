@@ -1,0 +1,17 @@
+﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+
+namespace WebQLBH.Models
+{
+    [Table("LoaiSP")]
+    public class LoaiSP 
+    {
+        [Key]
+        public short MaLSP { get; set; }    
+        public string TenLSP { get; set; }   
+        public byte MaNSP { get; set; }
+
+        [ForeignKey("MaNSP")]
+        public virtual NhomSP NhomSP { get; set; }
+    }
+}

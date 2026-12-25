@@ -1,0 +1,143 @@
+﻿@model WebQLBH.Models.NhanVien
+
+@{
+    ViewData["Title"] = "Hồ sơ tài khoản";
+}
+
+<div class="mb-4">
+    <h3 class="fw-bold text-dark mb-1">Thông tin tài khoản</h3>
+    <p class="text-muted mb-0">Xem thông tin cá nhân và thay đổi mật khẩu đăng nhập</p>
+</div>
+
+<div class="row g-4">
+    <!-- Cột trái: Ảnh đại diện & Thông tin nhân viên -->
+    <div class="col-md-5">
+        <div class="card border-0 shadow-sm rounded-4 p-4 text-center h-100 bg-light">
+            <div class="mx-auto mb-3">
+                <img src="~/images/@Model.AnhNV"
+                     onerror="if (event?.target instanceof HTMLImageElement) { event.target.onerror = null; event.target.src = 'https://ui-avatars.com/api/?name=@Uri.EscapeDataString(Model.HoNV + " " + Model.TenNV)&background=0b2239&color=fff&size=128'; }"
+                     alt="@Model.TenNV"
+                     class="rounded-circle shadow-sm border border-3 border-white"
+                     style="width: 110px; height: 110px; object-fit: cover;" />
+            </div>
+
+            <h5 class="fw-bold text-dark mb-1">@Model.HoNV @Model.TenNV</h5>
+            <span class="badge bg-primary mb-3 px-3 py-2">@ViewBag.TenQuyen</span>
+
+            <ul class="list-group list-group-flush text-start rounded-3 overflow-hidden border">
+                <li class="list-group-item d-flex justify-content-between">
+                    <span class="text-muted">Tên đăng nhập:</span>
+                    <strong class="text-dark">@Model.TenDN</strong>
+                </li>
+                <li class="list-group-item d-flex justify-content-between">
+                    <span class="text-muted">Phòng ban:</span>
+                    <strong>@(Model.PhongBan?.TenPB ?? "Chưa phân phòng")</strong>
+                </li>
+                <li class="list-group-item d-flex justify-content-between">
+                    <span class="text-muted">Điện thoại:</span>
+                    <span>@Model.DienThoai</span>
+                </li>
+                <li class="list-group-item d-flex justify-content-between">
+                    <span class="text-muted">Email:</span>
+                    <span>@Model.Email</span>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Cột phải: Form Đổi mật khẩu với 3 con mắt -->
+    <div class="col-md-7">
+        <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+            <h5 class="fw-bold text-dark border-bottom pb-3 mb-4">🔒 Đổi mật khẩu</h5>
+
+            @if (TempData["PassError"] != null)
+            {
+                <div class="alert alert-danger py-2 small fw-semibold">@TempData["PassError"]</div>
+            }
+            @if (TempData["PassSuccess"] != null)
+            {
+                <div class="alert alert-success py-2 small fw-semibold">@TempData["PassSuccess"]</div>
+            }
+
+            <form asp-controller="Account" asp-action="ChangePassword" method="post">
+                @Html.AntiForgeryToken()
+
+                <!-- Con mắt 1: Mật khẩu hiện tại -->
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Mật khẩu hiện tại</label>
+                    <div class="input-group">
+                        <input type="password" name="matKhauCu" id="oldPassword" class="form-control border-end-0" placeholder="Nhập mật khẩu đang sử dụng" required />
+                        <button type="button" class="btn btn-outline-secondary border-start-0 bg-white text-muted toggle-profile-pass" data-target="oldPassword" title="Hiện/Ẩn mật khẩu">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Con mắt 2: Mật khẩu mới -->
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Mật khẩu mới</label>
+                    <div class="input-group">
+                        <input type="password" name="matKhauMoi" id="newPassword" class="form-control border-end-0" placeholder="Nhập mật khẩu mới (từ 4 ký tự trở lên)" required />
+                        <button type="button" class="btn btn-outline-secondary border-start-0 bg-white text-muted toggle-profile-pass" data-target="newPassword" title="Hiện/Ẩn mật khẩu">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Con mắt 3: Xác nhận mật khẩu mới -->
+                <div class="mb-4">
+                    <label class="form-label fw-semibold">Xác nhận mật khẩu mới</label>
+                    <div class="input-group">
+                        <input type="password" name="xacNhanMatKhau" id="confirmNewPassword" class="form-control border-end-0" placeholder="Nhập lại mật khẩu mới" required />
+                        <button type="button" class="btn btn-outline-secondary border-start-0 bg-white text-muted toggle-profile-pass" data-target="confirmNewPassword" title="Hiện/Ẩn mật khẩu">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-dark fw-semibold px-4 py-2">
+                        Lưu mật khẩu mới
+                    </button>
+                    <a asp-controller="Account" asp-action="Dashboard" class="btn btn-outline-secondary px-4 py-2">
+                        Quay lại Dashboard
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const profileEyeOpen = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>`;
+        const profileEyeOff = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" /></svg>`;
+
+        document.querySelectorAll('.toggle-profile-pass').forEach(btn => {
+            btn.addEventListener('click', function () {
+                const targetId = btn.getAttribute('data-target');
+                if (!targetId) return;
+
+                const input = document.getElementById(targetId);
+                if (input instanceof HTMLInputElement) {
+                    if (input.type === 'password') {
+                        input.type = 'text';
+                        btn.innerHTML = profileEyeOff;
+                    } else {
+                        input.type = 'password';
+                        btn.innerHTML = profileEyeOpen;
+                    }
+                }
+            });
+        });
+    </script>
+}

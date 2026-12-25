@@ -1,0 +1,181 @@
+@using WebQLBH.Models
+@model IEnumerable<WebQLBH.Models.NhomSP>
+
+@{
+    ViewData["Title"] = "Quản lý Nhóm sản phẩm";
+    bool canCreateEdit = ViewBag.CanCreateEdit ?? PermissionHelper.CanCreateOrEdit(Context.Session, "NhomSP");
+    bool isAdmin = ViewBag.IsAdmin ?? PermissionHelper.IsAdminKyThuat(Context.Session);
+    bool canRequestDelete = ViewBag.CanRequestDelete ?? PermissionHelper.CanRequestDeleteCatalog(Context.Session, "NhomSP");
+    var pendingMap = ViewBag.PendingMap as Dictionary<string, CatalogDeleteRequest> ?? new Dictionary<string, CatalogDeleteRequest>();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h3 class="fw-bold text-dark mb-1">Quản lý Nhóm sản phẩm</h3>
+        <p class="text-muted small mb-0">Tổng cộng <strong class="text-dark">@Model.Count()</strong> nhóm hàng hóa trong hệ thống</p>
+    </div>
+
+    <div class="d-flex gap-2">
+        <input type="text" id="searchNhomSP" class="form-control form-control-sm rounded-3"
+               placeholder="🔍 Tìm mã hoặc tên nhóm..." style="width: 230px;" />
+        @if (canCreateEdit)
+        {
+            <a asp-action="Create" class="btn btn-mint-add btn-sm fw-semibold px-3 rounded-3 d-flex align-items-center">
+                + Thêm nhóm
+            </a>
+        }
+    </div>
+</div>
+
+<div class="table-responsive">
+    <table class="table table-hover align-middle mb-0" id="tableNhomSP">
+        <thead class="table-light text-secondary small text-uppercase">
+            <tr>
+                <th style="width: 110px;">Mã nhóm</th>
+                <th>Tên nhóm sản phẩm</th>
+                <th class="text-end" style="width: 240px;">Thao tác</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model)
+            {
+                var idStr = item.MaNSP.ToString();
+                pendingMap.TryGetValue(idStr, out var pendingReq);
+
+                <tr class="@(pendingReq != null ? "table-warning" : "")">
+                    <td>
+                        <span class="badge bg-light text-dark border px-2 py-1 fw-semibold">@item.MaNSP</span>
+                    </td>
+                    <td>
+                        <div class="fw-bold text-dark">@item.TenNSP</div>
+                        @if (pendingReq != null)
+                        {
+                            <div class="mt-1">
+                                <span class="badge bg-warning text-dark rounded-pill">⏳ Chờ Admin duyệt xóa</span>
+                                <span class="small text-dark ms-1"><strong>Lý do:</strong> @pendingReq.LyDo</span>
+                                <span class="text-muted ms-1" style="font-size: 0.75rem;">(Bởi: @pendingReq.NguoiYeuCau)</span>
+                            </div>
+                        }
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a asp-action="Details" asp-route-id="@item.MaNSP" class="btn btn-outline-info btn-sm rounded-pill px-3 me-1">
+                            Chi tiết
+                        </a>
+
+                        @if (canCreateEdit && pendingReq == null)
+                        {
+                            <a asp-action="Edit" asp-route-id="@item.MaNSP" class="btn btn-outline-warning btn-sm rounded-pill px-3 me-1">
+                                Sửa
+                            </a>
+                        }
+
+                        @if (isAdmin)
+                        {
+                            if (pendingReq != null)
+                            {
+                                <form asp-action="ApproveDelete" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="maNSP" value="@item.MaNSP" />
+                                    <button type="submit" class="btn btn-success btn-sm rounded-pill px-3 fw-semibold me-1"
+                                            onclick="return confirm('Xác nhận DUYỆT XÓA nhóm sản phẩm @item.TenNSP?');">
+                                        ✅ Duyệt xóa
+                                    </button>
+                                </form>
+                                <form asp-action="RejectDelete" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="maNSP" value="@item.MaNSP" />
+                                    <button type="submit" class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-semibold">
+                                        ❌ Từ chối
+                                    </button>
+                                </form>
+                            }
+                            else
+                            {
+                                <a asp-action="Delete" asp-route-id="@item.MaNSP" class="btn btn-outline-danger btn-sm rounded-pill px-3">
+                                    Xóa
+                                </a>
+                            }
+                        }
+                        else if (canRequestDelete)
+                        {
+                            if (pendingReq != null)
+                            {
+                                <button type="button" disabled class="btn btn-warning btn-sm rounded-pill px-3 fw-semibold opacity-75">
+                                    ⏳ Chờ duyệt xóa
+                                </button>
+                            }
+                            else
+                            {
+                                <button type="button"
+                                        class="btn btn-outline-danger btn-sm rounded-pill px-3 js-request-delete-nsp"
+                                        data-mansp="@item.MaNSP"
+                                        data-tennsp="@item.TenNSP">
+                                    Xóa
+                                </button>
+                            }
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+<!-- Modal gửi yêu cầu xóa nhóm sản phẩm chờ Admin duyệt -->
+<div class="modal fade" id="requestDeleteNspModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow overflow-hidden">
+            <form asp-action="RequestDelete" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="maNSP" id="reqDeleteMaNSP" />
+                <div class="modal-header bg-warning bg-opacity-25 border-0 px-4 py-3">
+                    <h5 class="modal-title fw-bold text-dark">📩 Gửi yêu cầu xóa nhóm sản phẩm</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <p class="small text-dark mb-2">
+                        Nhóm sản phẩm <strong id="reqDeleteNspLabel" class="text-danger"></strong> sẽ được gửi yêu cầu lên <strong>Admin</strong> duyệt trước khi xóa khỏi website.
+                    </p>
+                    <label class="form-label small fw-bold text-dark">Lý do yêu cầu xóa <span class="text-danger">*</span></label>
+                    <textarea name="lyDo" class="form-control rounded-3" rows="3" required
+                              placeholder="Ví dụ: Gộp nhóm hàng hóa, không còn kinh doanh nhóm này..."></textarea>
+                </div>
+                <div class="modal-footer border-0 bg-light px-4 py-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-danger btn-sm rounded-pill px-4 fw-bold">Gửi Admin duyệt</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const searchInputNSP = document.getElementById('searchNhomSP');
+        if (searchInputNSP) {
+            searchInputNSP.addEventListener('keyup', function (e) {
+                const target = e.target;
+                const keyword = (target && 'value' in target ? String(target.value) : '').toLowerCase();
+                document.querySelectorAll('#tableNhomSP tbody tr').forEach(row => {
+                    const text = (row.textContent || '').toLowerCase();
+                    row.setAttribute('style', text.includes(keyword) ? '' : 'display: none;');
+                });
+            });
+        }
+
+        document.querySelectorAll('.js-request-delete-nsp').forEach(btn => {
+            btn.addEventListener('click', function () {
+                const ma = btn.getAttribute('data-mansp') || '';
+                const ten = btn.getAttribute('data-tennsp') || '';
+                const input = document.getElementById('reqDeleteMaNSP');
+                const lbl = document.getElementById('reqDeleteNspLabel');
+                if (input instanceof HTMLInputElement) input.value = ma;
+                if (lbl) lbl.textContent = `${ten} (#${ma})`;
+
+                const modalEl = document.getElementById('requestDeleteNspModal');
+                const bs = Reflect.get(window, 'bootstrap');
+                if (modalEl && bs) bs.Modal.getOrCreateInstance(modalEl).show();
+            });
+        });
+    </script>
+}

@@ -1,0 +1,152 @@
+﻿@model IEnumerable<WebQLBH.Models.SanPham>
+
+@{
+    ViewData["Title"] = "Dashboard Quản trị";
+}
+
+<style>
+    /* Đổi màu khung lớn bao ngoài riêng cho trang Dashboard sang #BDCFFF */
+    .col-lg-10 > .bg-white {
+        background-color: #BDCFFF !important;
+    }
+
+    .btn-mint-float {
+        background-color: #D0F4E0 !important;
+        color: #111827 !important;
+        border: 1.5px solid #96ddb7 !important;
+        transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease !important;
+    }
+
+        .btn-mint-float:hover {
+            background-color: #b7ebd0 !important;
+            color: #000000 !important;
+            transform: translateY(-3px);
+            box-shadow: 0 8px 18px rgba(17, 24, 39, 0.14) !important;
+        }
+</style>
+
+@if (ViewBag.Warning != null)
+{
+    <div class="alert alert-warning fw-semibold rounded-3 shadow-sm mb-3">
+        ⚠️ @ViewBag.Warning
+    </div>
+}
+
+<div class="mb-4">
+    <h2 class="fw-bold text-dark mb-1">Dashboard</h2>
+    <p class="text-dark opacity-75 small mb-0">Tổng quan nội dung và dữ liệu của hệ thống Quản lý Bán Hàng (16 bảng)</p>
+</div>
+
+<!-- 4 Thẻ thống kê nhanh (Nền màu #FCF5BF) -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3 col-sm-6">
+        <div class="border border-white rounded-4 p-3 shadow-sm h-100" style="background-color: #FCF5BF;">
+            <div class="text-dark opacity-75 small fw-semibold mb-2">Tổng sản phẩm hiện có</div>
+            <div class="d-flex align-items-baseline gap-2">
+                <span class="fs-2 fw-bolder text-dark">@ViewBag.TongSanPham</span>
+                <span class="text-dark opacity-75 small fw-medium">sản phẩm</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 col-sm-6">
+        <div class="border border-white rounded-4 p-3 shadow-sm h-100" style="background-color: #FCF5BF;">
+            <div class="text-dark opacity-75 small fw-semibold mb-2">Loại sản phẩm</div>
+            <div class="d-flex align-items-baseline gap-2">
+                <span class="fs-2 fw-bolder text-primary">@ViewBag.TongLoaiSP</span>
+                <span class="text-dark opacity-75 small fw-medium">loại</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 col-sm-6">
+        <div class="border border-white rounded-4 p-3 shadow-sm h-100" style="background-color: #FCF5BF;">
+            <div class="text-dark opacity-75 small fw-semibold mb-2">Đơn bán hàng</div>
+            <div class="d-flex align-items-baseline gap-2">
+                <span class="fs-2 fw-bolder text-success">@ViewBag.TongDonBH</span>
+                <span class="text-dark opacity-75 small fw-medium">đơn</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 col-sm-6">
+        <div class="border border-white rounded-4 p-3 shadow-sm h-100" style="background-color: #FCF5BF;">
+            <div class="text-dark opacity-75 small fw-semibold mb-2">Khách hàng / Nhân viên</div>
+            <div class="d-flex align-items-baseline gap-2">
+                <span class="fs-2 fw-bolder text-dark">@ViewBag.TongKhachHang</span>
+                <span class="text-dark opacity-75 fs-5">/ @ViewBag.TongNhanVien</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bảng danh sách sản phẩm mới cập nhật (Nền thùng màu #FED5FF) -->
+<div class="border border-white rounded-4 p-3 p-md-4 mb-4 shadow-sm" style="background-color: #FED5FF;">
+    <div class="pb-3 d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold text-dark mb-0">Danh sách Sản phẩm mới cập nhật</h6>
+        <a asp-controller="SanPhams" asp-action="Index"
+           class="btn btn-sm rounded-3 fw-semibold px-3 py-2 shadow-sm btn-mint-float">
+            Quản lý tất cả →
+        </a>
+    </div>
+
+    <div class="table-responsive bg-white rounded-3 border overflow-hidden">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light text-secondary small text-uppercase">
+                <tr>
+                    <th class="ps-4">Mã sản phẩm</th>
+                    <th>Tên sản phẩm</th>
+                    <th>Loại sản phẩm</th>
+                    <th>Đơn giá</th>
+                    <th class="text-end pe-4">Trạng thái</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model != null)
+                {
+                    foreach (var item in Model)
+                    {
+                        <tr>
+                            <td class="ps-4 fw-semibold text-dark">@item.MaSP.Trim()</td>
+                            <td>@item.TenSP</td>
+                            <td class="text-secondary">@(item.LoaiSP?.TenLSP ?? $"Mã {item.MaLSP}")</td>
+                            <td class="fw-bold text-danger">@item.DonGia.ToString("N0")đ</td>
+                            <td class="text-end pe-4">
+                                <span class="badge bg-light text-dark border px-2 py-1">Đang hiển thị</span>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Lối tắt quản trị nhanh (Nền #D0F4E0 + hiệu ứng nổi) -->
+<div class="mb-2 fw-bold text-dark small">Lối tắt quản trị nhanh</div>
+<div class="row g-3">
+    <div class="col-md-3 col-sm-6">
+        <a asp-controller="SanPhams" asp-action="Index"
+           class="btn rounded-4 w-100 py-3 text-start px-3 fw-semibold shadow-sm btn-mint-float">
+            📦 Quản lý Sản phẩm
+        </a>
+    </div>
+    <div class="col-md-3 col-sm-6">
+        <a asp-controller="DonBHs" asp-action="Index"
+           class="btn rounded-4 w-100 py-3 text-start px-3 fw-semibold shadow-sm btn-mint-float">
+            🧾 Quản lý Đơn bán hàng
+        </a>
+    </div>
+    <div class="col-md-3 col-sm-6">
+        <a asp-controller="KhachHangs" asp-action="Index"
+           class="btn rounded-4 w-100 py-3 text-start px-3 fw-semibold shadow-sm btn-mint-float">
+            👥 Quản lý Khách hàng
+        </a>
+    </div>
+    <div class="col-md-3 col-sm-6">
+        <a asp-controller="NhanViens" asp-action="Index"
+           class="btn rounded-4 w-100 py-3 text-start px-3 fw-semibold shadow-sm btn-mint-float">
+            👔 Quản lý Nhân viên
+        </a>
+    </div>
+</div>

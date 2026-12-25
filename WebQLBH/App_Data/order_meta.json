@@ -1,0 +1,86 @@
+{
+  "BH_DH3890": {
+    "TrangThai": "\u0110\u00E3 h\u1EE7y",
+    "LyDoHuy": "Kh\u00E1ch h\u00E0ng ch\u1EE7 \u0111\u1ED9ng h\u1EE7y \u0111\u01A1n h\u00E0ng",
+    "ChoDuyetXoa": false,
+    "LyDoYeuCauXoa": null,
+    "NguoiYeuCauXoa": null,
+    "NgayYeuCauXoa": null,
+    "DaXoaMem": false,
+    "LyDoXoa": null,
+    "NguoiDuyetXoa": null,
+    "NgayDuyetXoa": null
+  },
+  "BH_1": {
+    "TrangThai": "\u0110\u00E3 giao",
+    "LyDoHuy": null,
+    "ChoDuyetXoa": false,
+    "LyDoYeuCauXoa": null,
+    "NguoiYeuCauXoa": null,
+    "NgayYeuCauXoa": null,
+    "DaXoaMem": false,
+    "LyDoXoa": null,
+    "NguoiDuyetXoa": null,
+    "NgayDuyetXoa": null
+  },
+  "BH_DH3441": {
+    "TrangThai": "\u0110\u00E3 giao",
+    "LyDoHuy": null,
+    "ChoDuyetXoa": false,
+    "LyDoYeuCauXoa": null,
+    "NguoiYeuCauXoa": null,
+    "NgayYeuCauXoa": null,
+    "DaXoaMem": false,
+    "LyDoXoa": null,
+    "NguoiDuyetXoa": null,
+    "NgayDuyetXoa": null
+  },
+  "BH_DH3909": {
+    "TrangThai": "\u0110\u00E3 h\u1EE7y",
+    "LyDoHuy": "\u0110\u1EB7t nh\u1EA7m \u0111\u01A1n h\u00E0ng",
+    "ChoDuyetXoa": false,
+    "LyDoYeuCauXoa": null,
+    "NguoiYeuCauXoa": null,
+    "NgayYeuCauXoa": null,
+    "DaXoaMem": false,
+    "LyDoXoa": null,
+    "NguoiDuyetXoa": null,
+    "NgayDuyetXoa": null
+  },
+  "BH_DH1122": {
+    "TrangThai": "\u0110\u00E3 h\u1EE7y",
+    "LyDoHuy": "\u0110\u01A1n h\u00E0ng \u0111\u00E3 h\u1EBFt",
+    "ChoDuyetXoa": false,
+    "LyDoYeuCauXoa": "H\u1EE7y \u0111\u01A1n b\u1ECB nh\u1EA7m",
+    "NguoiYeuCauXoa": "Tr\u1EA7n Th\u1ECB B\u00ECnh",
+    "NgayYeuCauXoa": "2026-12-25T15:08:24.7385519+07:00",
+    "DaXoaMem": true,
+    "LyDoXoa": "H\u1EE7y \u0111\u01A1n b\u1ECB nh\u1EA7m",
+    "NguoiDuyetXoa": "Nguy\u1EC5n V\u0103n An",
+    "NgayDuyetXoa": "2026-12-25T15:10:30.750501+07:00"
+  },
+  "BH_DH9846": {
+    "TrangThai": "\u0110\u00E3 giao",
+    "LyDoHuy": null,
+    "ChoDuyetXoa": false,
+    "LyDoYeuCauXoa": null,
+    "NguoiYeuCauXoa": null,
+    "NgayYeuCauXoa": null,
+    "DaXoaMem": false,
+    "LyDoXoa": null,
+    "NguoiDuyetXoa": null,
+    "NgayDuyetXoa": null
+  },
+  "BH_DH4888": {
+    "TrangThai": "\u0110ang v\u1EADn chuy\u1EC3n",
+    "LyDoHuy": null,
+    "ChoDuyetXoa": false,
+    "LyDoYeuCauXoa": null,
+    "NguoiYeuCauXoa": null,
+    "NgayYeuCauXoa": null,
+    "DaXoaMem": false,
+    "LyDoXoa": null,
+    "NguoiDuyetXoa": null,
+    "NgayDuyetXoa": null
+  }
+}

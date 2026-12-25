@@ -1,0 +1,29 @@
+﻿@model WebQLBH.Models.CTMH
+
+@{
+    ViewData["Title"] = "Details";
+}
+
+<h1>Details</h1>
+
+<div>
+    <h4>CTMH</h4>
+    <hr />
+    <dl class="row">
+        <dt class="col-sm-2">Mã đơn mua hàng</dt>
+        <dd class="col-sm-10">@Html.DisplayFor(model => model.MaDMH)</dd>
+
+        <dt class="col-sm-2">Sản phẩm</dt>
+        <dd class="col-sm-10">@Html.DisplayFor(model => model.SanPham.TenSP)</dd>
+
+        <dt class="col-sm-2">@Html.DisplayNameFor(model => model.SLM)</dt>
+        <dd class="col-sm-10">@Html.DisplayFor(model => model.SLM)</dd>
+
+        <dt class="col-sm-2">@Html.DisplayNameFor(model => model.DGM)</dt>
+        <dd class="col-sm-10">@Html.DisplayFor(model => model.DGM)</dd>
+    </dl>
+</div>
+<div>
+    <a asp-action="Edit" asp-route-maDMH="@Model.MaDMH.Trim()" asp-route-maSP="@Model.MaSP.Trim()">Edit</a> |
+    <a asp-action="Index">Back to List</a>
+</div>

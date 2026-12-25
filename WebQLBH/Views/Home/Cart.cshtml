@@ -1,0 +1,401 @@
+﻿@using WebQLBH.Models
+@model List<WebQLBH.Models.CartItem>
+
+@{
+    ViewData["Title"] = "Giỏ hàng của bạn";
+    var xaPhuongs = ViewBag.DanhSachXaPhuong as List<WebQLBH.Models.XaPhuong>;
+    var maXPMacDinh = ViewBag.MaXPMacDinh as string;
+    var tenDN = Context.Session.GetString("TenDN") ?? "";
+    var quyen = Context.Session.GetString("TenQuyen") ?? "";
+    bool isLoggedIn = !string.IsNullOrEmpty(tenDN);
+    bool isCustomer = PermissionHelper.IsCustomer(Context.Session);
+    bool isStaff = PermissionHelper.IsStaff(Context.Session);
+}
+
+<style>
+    body {
+        background-color: #B8C0FF !important;
+    }
+</style>
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h3 class="fw-bold text-dark mb-0 d-flex align-items-center gap-2">
+        <svg width="32" height="32" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M4 10H13L21 40H52L58 18H16" stroke="#F02291" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M18 25H55M20 32.5H53M27 18V40M37 18V40M47 18V40" stroke="#F02291" stroke-width="3" stroke-linecap="round" />
+            <path d="M21 40L17 47C16.2 48.5 17.3 50 19 50H53" stroke="#F02291" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="23" cy="56" r="4.5" fill="#FFFFFF" stroke="#F02291" stroke-width="4" />
+            <circle cx="49" cy="56" r="4.5" fill="#FFFFFF" stroke="#F02291" stroke-width="4" />
+        </svg>
+        <span>Giỏ Hàng Của Bạn</span>
+    </h3>
+
+    <div class="d-flex align-items-center gap-2">
+        @if (isCustomer)
+        {
+            <a asp-controller="Home" asp-action="MyOrders"
+               class="btn btn-sm rounded-pill px-3 py-2 fw-semibold text-dark border border-dark shadow-sm d-inline-flex align-items-center gap-2"
+               style="background-color: #FED5FF;">
+                <svg width="20" height="20" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M4 11H12L19 39H51L56 21H48" stroke="#111827" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M16 25H26M18 32H49M25 26V39M35 31V39M45 26V39" stroke="#111827" stroke-width="3" stroke-linecap="round" />
+                    <circle cx="38" cy="18" r="12" fill="#FFFFFF" stroke="#E9356C" stroke-width="4.5" />
+                    <path d="M32.5 18L36.5 22L44 14.5" stroke="#E9356C" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+                    <circle cx="22" cy="50" r="5" fill="#E9356C" stroke="#111827" stroke-width="3.5" />
+                    <circle cx="47" cy="50" r="5" fill="#E9356C" stroke="#111827" stroke-width="3.5" />
+                </svg>
+                <span>Đơn hàng đã mua</span>
+            </a>
+        }
+        <a asp-controller="Home" asp-action="Index"
+           class="btn bg-white text-dark border border-dark btn-sm rounded-pill px-3 py-2 fw-semibold shadow-sm btn-continue-shopping">
+            ← Tiếp tục mua sắm
+        </a>
+    </div>
+</div>
+
+@if (TempData["CartError"] != null)
+{
+    <div class="alert alert-danger fw-semibold small rounded-3 shadow-sm">@TempData["CartError"]</div>
+}
+
+@if (!Model.Any())
+{
+    <div class="bg-white rounded-4 p-5 text-center shadow-sm">
+        <div class="mb-3 d-flex justify-content-center">
+            <svg width="88" height="88" viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M35 34V24C35 16.5 40.5 11 47.5 11C54.5 11 60 16.5 60 24V34" stroke="#111827" stroke-width="4" stroke-linecap="round" />
+                <path d="M40 34V25C40 19 44.5 14.5 50.5 14.5C56.5 14.5 61 19 61 25V34" stroke="#111827" stroke-width="4" stroke-linecap="round" />
+                <path d="M23 32H70L76 80H19L23 32Z" fill="#EC7BB0" stroke="#111827" stroke-width="4" stroke-linejoin="round" />
+                <path d="M70 32L76 80L82 75L76 35L70 32Z" fill="#D9629A" stroke="#111827" stroke-width="4" stroke-linejoin="round" />
+                <path d="M23 32L29 37H67L70 32" stroke="#111827" stroke-width="3.5" stroke-linejoin="round" />
+                <path d="M46.5 68C46.5 68 32 58.5 32 49.5C32 45 35.5 41.5 39.8 41.5C42.8 41.5 45.3 43.2 46.5 45.6C47.7 43.2 50.2 41.5 53.2 41.5C57.5 41.5 61 45 61 49.5C61 58.5 46.5 68 46.5 68Z"
+                      fill="#E5E7EB" stroke="#111827" stroke-width="3.5" stroke-linejoin="round" />
+            </svg>
+        </div>
+
+        <h5 class="fw-bold text-dark">Giỏ hàng của bạn còn trống</h5>
+        <p class="text-muted mb-4">Hãy dạo một vòng trang chủ và chọn những sản phẩm ưng ý nhé!</p>
+        <div class="d-flex flex-wrap justify-content-center gap-3">
+            <a asp-controller="Home" asp-action="Index" class="btn btn-lg fw-bold text-dark px-5 rounded-pill shadow-sm border" style="background-color: #D7C5FF;">
+                Mua sắm ngay
+            </a>
+            @if (isCustomer)
+            {
+                <a asp-controller="Home" asp-action="MyOrders"
+                   class="btn btn-lg fw-bold text-dark px-4 rounded-pill shadow-sm border d-inline-flex align-items-center gap-2"
+                   style="background-color: #FED5FF;">
+                    <svg width="24" height="24" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <path d="M4 11H12L19 39H51L56 21H48" stroke="#111827" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+                        <path d="M16 25H26M18 32H49M25 26V39M35 31V39M45 26V39" stroke="#111827" stroke-width="3" stroke-linecap="round" />
+                        <circle cx="38" cy="18" r="12" fill="#FFFFFF" stroke="#E9356C" stroke-width="4.5" />
+                        <path d="M32.5 18L36.5 22L44 14.5" stroke="#E9356C" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+                        <circle cx="22" cy="50" r="5" fill="#E9356C" stroke="#111827" stroke-width="3.5" />
+                        <circle cx="47" cy="50" r="5" fill="#E9356C" stroke="#111827" stroke-width="3.5" />
+                    </svg>
+                    <span>Xem đơn hàng đã mua</span>
+                </a>
+            }
+        </div>
+    </div>
+}
+else
+{
+    <form id="qtyActionForm" method="post" class="d-none">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="maSP" id="actionMaSP" />
+        <input type="hidden" name="delta" id="actionDelta" />
+    </form>
+
+    <form asp-controller="Home" asp-action="Checkout" method="post" id="checkoutForm">
+        @Html.AntiForgeryToken()
+
+        <div class="card border-0 shadow-sm rounded-3 mb-3 d-none d-md-block">
+            <div class="card-body py-3 px-4">
+                <div class="row align-items-center text-muted small fw-semibold">
+                    <div class="col-md-5 d-flex align-items-center gap-3">
+                        <input type="checkbox" class="form-check-input js-select-all" checked style="width: 18px; height: 18px; cursor: pointer;" />
+                        <span class="text-dark">Sản phẩm (@Model.Count món)</span>
+                    </div>
+                    <div class="col-md-2 text-center">Đơn giá</div>
+                    <div class="col-md-2 text-center">Số lượng</div>
+                    <div class="col-md-2 text-center">Số tiền</div>
+                    <div class="col-md-1 text-end">Thao tác</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
+            <div class="list-group list-group-flush">
+                @foreach (var item in Model)
+                {
+                    var cleanMaSP = item.MaSP.Trim();
+                    <div class="list-group-item p-3 px-4 cart-item-row" data-price="@item.DonGia" data-qty="@item.SoLuong">
+                        <div class="row align-items-center g-3">
+                            <div class="col-md-5 d-flex align-items-center gap-3">
+                                <input type="checkbox"
+                                       name="selectedMaSPs"
+                                       value="@cleanMaSP"
+                                       class="form-check-input js-item-check"
+                                       checked
+                                       style="width: 18px; height: 18px; cursor: pointer;" />
+
+                                <a asp-controller="SanPhams" asp-action="Details" asp-route-id="@cleanMaSP" class="border rounded-3 p-1 bg-light flex-shrink-0">
+                                    <img src="~/images/@item.AnhSP"
+                                         onerror="if (event?.target instanceof HTMLImageElement) { event.target.onerror = null; event.target.src = 'https://placehold.co/80x80/f8f9fa/495057?text=SP'; }"
+                                         alt="@item.TenSP"
+                                         style="width: 72px; height: 72px; object-fit: contain;" />
+                                </a>
+
+                                <div>
+                                    <a asp-controller="SanPhams" asp-action="Details" asp-route-id="@cleanMaSP"
+                                       class="text-decoration-none text-dark fw-semibold d-block mb-1">
+                                        @item.TenSP
+                                    </a>
+                                    <span class="badge bg-light text-secondary border small">ĐVT: @item.DonViTinh</span>
+                                </div>
+                            </div>
+
+                            <div class="col-6 col-md-2 text-md-center">
+                                <span class="text-muted small d-md-none">Đơn giá: </span>
+                                <span class="fw-medium text-dark">@item.DonGia.ToString("N0")₫</span>
+                            </div>
+
+                            <div class="col-6 col-md-2 d-flex justify-content-end justify-content-md-center">
+                                <div class="input-group input-group-sm" style="width: 112px;">
+                                    <button type="button" class="btn btn-outline-secondary fw-bold js-qty-btn"
+                                            data-masp="@cleanMaSP" data-delta="-1">
+                                        −
+                                    </button>
+                                    <input type="text" class="form-control text-center fw-semibold bg-white" value="@item.SoLuong" readonly />
+                                    <button type="button" class="btn btn-outline-secondary fw-bold js-qty-btn"
+                                            data-masp="@cleanMaSP" data-delta="1">
+                                        +
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="col-6 col-md-2 text-md-center">
+                                <span class="text-muted small d-md-none">Thành tiền: </span>
+                                <span class="fw-bold text-danger">@item.ThanhTien.ToString("N0")₫</span>
+                            </div>
+
+                            <div class="col-6 col-md-1 text-end">
+                                <button type="button"
+                                        class="btn btn-link text-danger text-decoration-none btn-sm p-0 fw-semibold js-remove-btn"
+                                        data-masp="@cleanMaSP"
+                                        data-tensp="@item.TenSP">
+                                    Xóa
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        @if (isCustomer)
+        {
+            <div class="card border-0 shadow-sm rounded-4 p-4 mb-4 bg-white">
+                <h5 class="fw-bold text-dark mb-3">📍 Địa chỉ nhận hàng</h5>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Họ tên người nhận <span class="text-danger">*</span></label>
+                        <input type="text" name="hoTenNhan" value="@ViewBag.HoTenNhan" class="form-control" required />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Số điện thoại <span class="text-danger">*</span></label>
+                        <input type="tel" name="dienThoaiNhan" value="@ViewBag.DienThoaiNhan" class="form-control" placeholder="0905xxxxxx" required />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Khu vực (Xã / Phường)</label>
+                        <select name="maXP" class="form-select">
+                            @if (xaPhuongs != null)
+                            {
+                                foreach (var xp in xaPhuongs)
+                                {
+                                    if (xp.MaXP == maXPMacDinh)
+                                    {
+                                        <option value="@xp.MaXP" selected>@xp.TenXP</option>
+                                    }
+                                    else
+                                    {
+                                        <option value="@xp.MaXP">@xp.TenXP</option>
+                                    }
+                                }
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Địa chỉ chi tiết (Số nhà, tên đường...) <span class="text-danger">*</span></label>
+                        <input type="text" name="dcgh" value="@ViewBag.DiaChiNhan" class="form-control"
+                               placeholder="Ví dụ: 123 Nguyễn Trãi..." required />
+                    </div>
+                </div>
+            </div>
+        }
+        else if (isStaff)
+        {
+            <div class="alert alert-warning rounded-4 shadow-sm fw-semibold small mb-4">
+                ⚠️ Bạn đang đăng nhập bằng tài khoản <strong>Nhân viên / Quản trị viên</strong>. Bạn chỉ có thể thêm sản phẩm vào giỏ hàng để xem thử và kiểm tra giá, không thể đặt mua hàng. Vui lòng đăng xuất và đăng nhập bằng tài khoản <strong>Khách hàng</strong> nếu muốn đặt đơn!
+            </div>
+        }
+
+        <div class="card border-0 shadow rounded-4 p-3 px-4 bg-white sticky-bottom" style="bottom: 12px; z-index: 100;">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div class="d-flex align-items-center gap-3">
+                    <input type="checkbox" id="selectAllBottom" class="form-check-input js-select-all" checked style="width: 18px; height: 18px; cursor: pointer;" />
+                    <label for="selectAllBottom" class="fw-semibold text-dark mb-0" style="cursor: pointer;">
+                        Chọn tất cả (@Model.Count)
+                    </label>
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-4 ms-auto">
+                    <div class="text-end">
+                        <span class="text-muted small">Tổng thanh toán (<span id="selectedCountText">@Model.Count</span> sản phẩm):</span>
+                        <span class="fs-4 fw-bolder text-danger ms-2" id="totalPaymentText">
+                            @Model.Sum(x => x.ThanhTien).ToString("N0")₫
+                        </span>
+                    </div>
+
+                    @if (isCustomer)
+                    {
+                        <button type="submit" id="btnBuyNow" class="btn btn-danger btn-lg fw-bold px-5 py-2 rounded-3 shadow-sm">
+                            Mua Hàng
+                        </button>
+                    }
+                    else if (isStaff)
+                    {
+                        <button type="button" disabled
+                                class="btn btn-secondary btn-lg fw-bold px-4 py-2 rounded-3 shadow-sm opacity-75">
+                            🔒 Nhân viên không được Mua Hàng
+                        </button>
+                    }
+                    else
+                    {
+                        <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="cart"
+                           class="btn btn-danger btn-lg fw-bold px-4 py-2 rounded-3 shadow-sm">
+                            Đăng nhập để Mua Hàng
+                        </a>
+                    }
+                </div>
+            </div>
+        </div>
+    </form>
+}
+
+<!-- Modal xác nhận xóa sản phẩm khỏi giỏ hàng -->
+<div class="modal fade" id="confirmRemoveCartModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow overflow-hidden">
+            <div class="modal-header border-0 px-4 py-3" style="background-color: #FED5FF;">
+                <h5 class="modal-title fw-bold text-dark">🗑️ Xác nhận xóa sản phẩm</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4 text-dark">
+                Bạn có chắc chắn muốn xóa sản phẩm <strong id="removeProductName">này</strong> khỏi giỏ hàng không?
+            </div>
+            <div class="modal-footer border-0 bg-light px-4 py-2">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-4 fw-semibold" data-bs-dismiss="modal">
+                    Hủy
+                </button>
+                <button type="button" id="btnConfirmRemoveCart" class="btn btn-danger rounded-pill px-4 fw-bold">
+                    Xác nhận
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const qtyForm = document.getElementById('qtyActionForm');
+        const actionMaSP = document.getElementById('actionMaSP');
+        const actionDelta = document.getElementById('actionDelta');
+        const updateQtyUrl = '@Url.Action("UpdateCartQuantity", "Home")';
+        const removeCartUrl = '@Url.Action("RemoveFromCart", "Home")';
+
+        document.querySelectorAll('.js-qty-btn').forEach(btn => {
+            btn.addEventListener('click', function () {
+                const maSP = btn.getAttribute('data-masp') || '';
+                const delta = btn.getAttribute('data-delta') || '0';
+                if (qtyForm instanceof HTMLFormElement && actionMaSP instanceof HTMLInputElement && actionDelta instanceof HTMLInputElement) {
+                    qtyForm.action = updateQtyUrl;
+                    actionMaSP.value = maSP;
+                    actionDelta.value = delta;
+                    qtyForm.submit();
+                }
+            });
+        });
+
+        let pendingRemoveMaSP = '';
+        const removeModalEl = document.getElementById('confirmRemoveCartModal');
+        const removeProductNameEl = document.getElementById('removeProductName');
+        const btnConfirmRemoveCart = document.getElementById('btnConfirmRemoveCart');
+
+        document.querySelectorAll('.js-remove-btn').forEach(btn => {
+            btn.addEventListener('click', function () {
+                pendingRemoveMaSP = btn.getAttribute('data-masp') || '';
+                const tenSP = btn.getAttribute('data-tensp') || 'này';
+                if (removeProductNameEl) removeProductNameEl.innerText = tenSP;
+
+                const bs = Reflect.get(window, 'bootstrap');
+                if (removeModalEl && bs) {
+                    const modal = bs.Modal.getOrCreateInstance(removeModalEl);
+                    modal.show();
+                }
+            });
+        });
+
+        if (btnConfirmRemoveCart) {
+            btnConfirmRemoveCart.addEventListener('click', function () {
+                if (pendingRemoveMaSP && qtyForm instanceof HTMLFormElement && actionMaSP instanceof HTMLInputElement) {
+                    qtyForm.action = removeCartUrl;
+                    actionMaSP.value = pendingRemoveMaSP;
+                    qtyForm.submit();
+                }
+            });
+        }
+
+        function recalculateCartTotal() {
+            let total = 0;
+            let count = 0;
+            const rows = document.querySelectorAll('.cart-item-row');
+
+            rows.forEach(row => {
+                const checkbox = row.querySelector('.js-item-check');
+                if (checkbox instanceof HTMLInputElement && checkbox.checked) {
+                    const price = parseFloat(row.getAttribute('data-price') || '0');
+                    const qty = parseInt(row.getAttribute('data-qty') || '0', 10);
+                    total += price * qty;
+                    count += 1;
+                }
+            });
+
+            const countEl = document.getElementById('selectedCountText');
+            const totalEl = document.getElementById('totalPaymentText');
+            if (countEl) countEl.innerText = count.toString();
+            if (totalEl) totalEl.innerText = total.toLocaleString('vi-VN') + '₫';
+
+            const allChecks = document.querySelectorAll('.js-item-check');
+            const allChecked = allChecks.length > 0 && count === allChecks.length;
+            document.querySelectorAll('.js-select-all').forEach(sa => {
+                if (sa instanceof HTMLInputElement) sa.checked = allChecked;
+            });
+        }
+
+        document.querySelectorAll('.js-item-check').forEach(cb => {
+            cb.addEventListener('change', recalculateCartTotal);
+        });
+
+        document.querySelectorAll('.js-select-all').forEach(sa => {
+            sa.addEventListener('change', function () {
+                const isChecked = sa instanceof HTMLInputElement ? sa.checked : false;
+                document.querySelectorAll('.js-item-check').forEach(cb => {
+                    if (cb instanceof HTMLInputElement) cb.checked = isChecked;
+                });
+                recalculateCartTotal();
+            });
+        });
+    </script>
+}

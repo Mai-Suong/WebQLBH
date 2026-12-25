@@ -1,0 +1,328 @@
+﻿@model WebQLBH.Models.KhachHang
+
+@{
+    ViewData["Title"] = "Hồ sơ của tôi";
+    var xaPhuongs = ViewBag.DanhSachXaPhuong as List<WebQLBH.Models.XaPhuong>;
+    var avatarUrl = ViewBag.AvatarUrl as string;
+    string fullName = $"{Model.HoKH} {Model.TenKH}".Trim();
+    string chuCaiDau = !string.IsNullOrWhiteSpace(Model.TenKH) ? Model.TenKH.Trim().Substring(0, 1).ToUpper() : "K";
+
+    var activeTab = Context.Request.Query["tab"].ToString();
+    bool isPasswordTab = activeTab == "password" || TempData["PassSuccess"] != null || TempData["PassError"] != null;
+}
+
+<style>
+    .account-side-link {
+        display: block;
+        padding: 10px 16px;
+        border-radius: 12px;
+        color: #334155;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+        border: none;
+        background: transparent;
+        width: 100%;
+        text-align: left;
+        transition: all 0.18s ease;
+    }
+
+        .account-side-link:hover {
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+
+        .account-side-link.active {
+            background-color: #B8C0FF;
+            color: #111827;
+            font-weight: 700;
+        }
+
+    .btn-save-mint {
+        background-color: #D0F4E0 !important;
+        color: #111827 !important;
+        border: 1.5px solid #96ddb7 !important;
+        transition: all 0.18s ease;
+    }
+
+        .btn-save-mint:hover {
+            background-color: #b7ebd0 !important;
+            transform: translateY(-1px);
+        }
+
+    /* Ô nhập mật khẩu liền mạch & nút con mắt mượt bên trong */
+    .password-input-seamless {
+        padding-right: 2.6rem !important;
+        border-radius: 12px !important;
+    }
+
+    .btn-eye-seamless {
+        position: absolute;
+        top: 50%;
+        right: 10px;
+        transform: translateY(-50%);
+        border: none;
+        background: transparent;
+        color: #64748b;
+        padding: 4px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: color 0.15s ease;
+        z-index: 5;
+    }
+
+        .btn-eye-seamless:hover {
+            color: #111827;
+        }
+</style>
+
+<div class="row g-4">
+    <!-- Cột trái: Gọn gàng giống hệt trang Đơn mua (không hiện SĐT, Email, Địa chỉ) -->
+    <div class="col-lg-3">
+        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+            <div class="text-center pb-3 mb-3 border-bottom">
+                <div class="mb-2">
+                    @if (!string.IsNullOrEmpty(avatarUrl))
+                    {
+                        <img id="avatarPreview" src="@avatarUrl" alt="@fullName"
+                             class="rounded-circle border shadow-sm object-fit-cover"
+                             style="width: 82px; height: 82px;" />
+                    }
+                    else
+                    {
+                        <div id="avatarInitialCircle"
+                             class="rounded-circle d-inline-flex align-items-center justify-content-center fw-bolder fs-2 text-dark shadow-sm"
+                             style="width: 82px; height: 82px; background-color: #B8C0FF;">
+                            @chuCaiDau
+                        </div>
+                        <img id="avatarPreview" src="" alt="@fullName"
+                             class="rounded-circle border shadow-sm object-fit-cover d-none"
+                             style="width: 82px; height: 82px;" />
+                    }
+                </div>
+
+                <h5 class="fw-bold text-dark mb-1">@fullName</h5>
+                <span class="badge rounded-pill px-3 py-1 text-dark fw-semibold" style="background-color: #BDCFFF;">
+                    Khách hàng
+                </span>
+            </div>
+
+            <!-- 3 mục điều hướng bên trái -->
+            <div class="d-flex flex-column gap-1">
+                <button type="button" id="btnTabProfile" class="account-side-link @(!isPasswordTab ? "active" : "")">
+                    Hồ sơ của tôi
+                </button>
+                <button type="button" id="btnTabPassword" class="account-side-link @(isPasswordTab ? "active" : "")">
+                    Đổi mật khẩu
+                </button>
+                <a asp-controller="Home" asp-action="MyOrders" class="account-side-link">
+                    Đơn mua
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cột phải: Nội dung từng tab -->
+    <div class="col-lg-9">
+        <!-- TAB 1: HỒ SƠ CỦA TÔI -->
+        <div id="paneProfile" class="card border-0 shadow-sm rounded-4 p-4 bg-white @(isPasswordTab ? "d-none" : "")">
+            <h5 class="fw-bold text-dark border-bottom pb-3 mb-3">👤 Hồ sơ của tôi &amp; Địa chỉ giao hàng</h5>
+
+            @if (TempData["ProfileSuccess"] != null)
+            {
+                <div class="alert alert-success py-2 small fw-semibold rounded-3">✅ @TempData["ProfileSuccess"]</div>
+            }
+            @if (TempData["ProfileError"] != null)
+            {
+                <div class="alert alert-danger py-2 small fw-semibold rounded-3">⚠️ @TempData["ProfileError"]</div>
+            }
+
+            <form asp-controller="Account" asp-action="UpdateCustomerProfile" method="post" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label fw-semibold small">Đổi ảnh đại diện</label>
+                        <input type="file" name="avatarFile" id="avatarInput" accept="image/*" class="form-control rounded-3" />
+                        <div class="form-text">Hỗ trợ ảnh JPG, PNG, WEBP. Ảnh sẽ cập nhật ngay sau khi lưu.</div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small">Họ và tên <span class="text-danger">*</span></label>
+                        <input type="text" name="hoTen" value="@fullName" class="form-control rounded-3" required />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small">Số điện thoại <span class="text-danger">*</span></label>
+                        <input type="tel" name="dienThoai" value="@Model.DienThoai" class="form-control rounded-3" pattern="[0-9]{9,11}" required />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small">Tên đăng nhập <span class="text-danger">*</span></label>
+                        <input type="text" name="tenDN" value="@Model.TenDN.Trim()" class="form-control rounded-3" required />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small">Email</label>
+                        <input type="email" name="email" value="@Model.Email" class="form-control rounded-3" placeholder="example@gmail.com" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small">Khu vực (Xã / Phường)</label>
+                        <select name="maXP" class="form-select rounded-3">
+                            @if (xaPhuongs != null)
+                            {
+                                foreach (var xp in xaPhuongs)
+                                {
+                                    if (xp.MaXP.Trim() == Model.MaXP?.Trim())
+                                    {
+                                        <option value="@xp.MaXP" selected>@xp.TenXP</option>
+                                    }
+                                    else
+                                    {
+                                        <option value="@xp.MaXP">@xp.TenXP</option>
+                                    }
+                                }
+                            }
+                        </select>
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label fw-semibold small">Địa chỉ giao hàng mặc định <span class="text-danger">*</span></label>
+                        <input type="text" name="diaChi" value="@Model.DiaChi" class="form-control rounded-3" required />
+                    </div>
+
+                    <div class="col-12 pt-2">
+                        <button type="submit" class="btn fw-bold px-4 py-2 rounded-3 shadow-sm btn-save-mint">
+                            💾 Lưu thay đổi thông tin
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <!-- TAB 2: ĐỔI MẬT KHẨU (Chỉ hiện duy nhất khung đổi mật khẩu, nút con mắt mượt bên trong ô nhập) -->
+        <div id="panePassword" class="card border-0 shadow-sm rounded-4 p-4 bg-white @(!isPasswordTab ? "d-none" : "")">
+            <h5 class="fw-bold text-dark border-bottom pb-3 mb-3">🔒 Đổi mật khẩu</h5>
+
+            @if (TempData["PassSuccess"] != null)
+            {
+                <div class="alert alert-success py-2 small fw-semibold rounded-3">✅ @TempData["PassSuccess"]</div>
+            }
+            @if (TempData["PassError"] != null)
+            {
+                <div class="alert alert-danger py-2 small fw-semibold rounded-3">⚠️ @TempData["PassError"]</div>
+            }
+
+            <form asp-controller="Account" asp-action="ChangeCustomerPassword" method="post">
+                @Html.AntiForgeryToken()
+
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold small">Mật khẩu hiện tại <span class="text-danger">*</span></label>
+                        <div class="position-relative">
+                            <input type="password" name="matKhauCu" id="oldPassInput" class="form-control password-input-seamless" required />
+                            <button type="button" class="btn-eye-seamless js-toggle-profile-pass" data-target="oldPassInput" title="Hiện/ẩn mật khẩu">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                    <circle cx="12" cy="12" r="3"></circle>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold small">Mật khẩu mới <span class="text-danger">*</span></label>
+                        <div class="position-relative">
+                            <input type="password" name="matKhauMoi" id="newPassInput" class="form-control password-input-seamless" minlength="4" required />
+                            <button type="button" class="btn-eye-seamless js-toggle-profile-pass" data-target="newPassInput" title="Hiện/ẩn mật khẩu">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                    <circle cx="12" cy="12" r="3"></circle>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold small">Xác nhận mật khẩu mới <span class="text-danger">*</span></label>
+                        <div class="position-relative">
+                            <input type="password" name="xacNhanMatKhau" id="confirmNewPassInput" class="form-control password-input-seamless" minlength="4" required />
+                            <button type="button" class="btn-eye-seamless js-toggle-profile-pass" data-target="confirmNewPassInput" title="Hiện/ẩn mật khẩu">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                    <circle cx="12" cy="12" r="3"></circle>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="col-12 pt-2">
+                        <button type="submit" class="btn fw-bold text-dark px-4 py-2 rounded-3 shadow-sm"
+                                style="background-color: #FED5FF; border: 1px solid #e5b3e7;">
+                            🔑 Cập nhật mật khẩu
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const btnTabProfile = document.getElementById('btnTabProfile');
+        const btnTabPassword = document.getElementById('btnTabPassword');
+        const paneProfile = document.getElementById('paneProfile');
+        const panePassword = document.getElementById('panePassword');
+
+        if (btnTabProfile && btnTabPassword && paneProfile && panePassword) {
+            btnTabProfile.addEventListener('click', function () {
+                paneProfile.classList.remove('d-none');
+                panePassword.classList.add('d-none');
+                btnTabProfile.classList.add('active');
+                btnTabPassword.classList.remove('active');
+            });
+
+            btnTabPassword.addEventListener('click', function () {
+                panePassword.classList.remove('d-none');
+                paneProfile.classList.add('d-none');
+                btnTabPassword.classList.add('active');
+                btnTabProfile.classList.remove('active');
+            });
+        }
+
+        const eyeOpenSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
+        const eyeOffSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`;
+
+        document.querySelectorAll('.js-toggle-profile-pass').forEach(btn => {
+            btn.addEventListener('click', function () {
+                const targetId = btn.getAttribute('data-target') || '';
+                const input = document.getElementById(targetId);
+                if (input instanceof HTMLInputElement) {
+                    const isHidden = input.type === 'password';
+                    input.type = isHidden ? 'text' : 'password';
+                    btn.innerHTML = isHidden ? eyeOffSvg : eyeOpenSvg;
+                }
+            });
+        });
+
+        const avatarInput = document.getElementById('avatarInput');
+        const avatarPreview = document.getElementById('avatarPreview');
+        const avatarInitialCircle = document.getElementById('avatarInitialCircle');
+        if (avatarInput instanceof HTMLInputElement && avatarPreview instanceof HTMLImageElement) {
+            avatarInput.addEventListener('change', function () {
+                const file = avatarInput.files && avatarInput.files[0];
+                if (file) {
+                    avatarPreview.src = URL.createObjectURL(file);
+                    avatarPreview.classList.remove('d-none');
+                    if (avatarInitialCircle) {
+                        avatarInitialCircle.classList.add('d-none');
+                    }
+                }
+            });
+        }
+    </script>
+}
